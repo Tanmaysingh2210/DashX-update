@@ -298,7 +298,7 @@ export const syncCodeforces = async (req, res) => {
       userId,
       user.codeforcesHandle,
       user.codeforcesLastSubmissionId,
-      { full }
+      { full, reconcileOnAccepted: true, reconcileSmallHistory: true }
     ).catch((err) => {
       console.error("[syncCodeforces] background error:", err.message);
     });

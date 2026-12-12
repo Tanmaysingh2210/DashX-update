@@ -806,4 +806,57 @@ describe("Codeforces Refactor (Activity + User + CodeforcesProfile only)", () =>
     assert.equal(newAct.codeforcesCount, 1);
     assert.equal(newAct.totalCount, 1);
   });
+
+  it("22. Reconciles stale uniqueSolved on small histories even when lastSubmissionId is already up to date", async () => {
+    const day = "2026-12-11";
+    const ts = Math.floor(Date.UTC(2026, 11, 11, 18, 0, 0) / 1000);
+    const user = seedUser({
+      codeforcesHandle: "tanmayRajpoot",
+      codeforcesLastSubmissionId: 401803381,
+      platformStats: {
+        github: { publicRepos: 26 },
+        leetcode: { totalSolved: 278, easy: 82, medium: 162, hard: 34 },
+        tryhackme: { roomsCompleted: 8, level: 4, totalPoints: 1044, rank: "Top 30%" },
+        codeforces: {
+          rating: 394, maxRating: 394, rank: "newbie", maxRank: "newbie",
+          totalSubmissions: 23, acceptedSubmissions: 9, uniqueSolved: 4,
+        },
+      },
+    });
+
+    const subs = [
+      { id: 401803381, creationTimeSeconds: ts, verdict: "WRONG_ANSWER", contestId: 2295, problem: { index: "D", name: "Big Jumps" } },
+      { id: 401767310, creationTimeSeconds: ts, verdict: "OK", contestId: 2295, problem: { index: "C", name: "Tedious" } },
+      { id: 401733168, creationTimeSeconds: ts, verdict: "OK", contestId: 2295, problem: { index: "B", name: "Banana" } },
+      { id: 401727084, creationTimeSeconds: ts, verdict: "OK", contestId: 2295, problem: { index: "A", name: "Keys" } },
+      { id: 400040291, creationTimeSeconds: ts, verdict: "OK", contestId: 2292, problem: { index: "B", name: "Grapefruit" } },
+      { id: 400026864, creationTimeSeconds: ts, verdict: "OK", contestId: 2292, problem: { index: "A", name: "Picnic" } },
+      { id: 399720286, creationTimeSeconds: ts, verdict: "OK", contestId: 136, problem: { index: "A", name: "Presents" } },
+      { id: 399719371, creationTimeSeconds: ts, verdict: "OK", contestId: 158, problem: { index: "A", name: "Next Round" } },
+      { id: 399685876, creationTimeSeconds: ts, verdict: "OK", contestId: 580, problem: { index: "A", name: "Kefa" } },
+      { id: 399685655, creationTimeSeconds: ts, verdict: "OK", contestId: 702, problem: { index: "A", name: "Max Inc" } },
+    ];
+
+    mockCfFetch((url) => {
+      if (url.includes("/user.info")) {
+        return { body: { status: "OK", result: [{ handle: "tanmayRajpoot", rating: 394, maxRating: 394, rank: "newbie", maxRank: "newbie" }] } };
+      }
+      if (url.includes("/user.rating")) {
+        return { body: { status: "OK", result: [] } };
+      }
+      return { body: { status: "OK", result: subs } };
+    });
+
+    await codeforcesService.runIncrementalCodeforcesSync(
+      String(user._id),
+      "tanmayRajpoot",
+      401803381,
+      { reconcileOnAccepted: true, reconcileSmallHistory: true }
+    );
+
+    const updated = usersStore.get(String(user._id));
+    assert.equal(updated.platformStats.codeforces.acceptedSubmissions, 9);
+    assert.equal(updated.platformStats.codeforces.uniqueSolved, 9);
+    assert.equal(activitiesStore.get(`${String(user._id)}:${day}`).codeforcesCount, 10);
+  });
 });

@@ -216,7 +216,7 @@ const CodeforcesRatingGraph = ({ ratingHistory, handle }) => {
           <div
             className="cf-graph__tooltip"
             style={{
-              left: `${Math.min(tooltip.x + 12, dimensions.width - 180)}px`,
+              left: `${Math.min(tooltip.x + 12, Math.max(8, dimensions.width - 245))}px`,
               top: `${Math.max(tooltip.y - 60, 4)}px`,
             }}
           >

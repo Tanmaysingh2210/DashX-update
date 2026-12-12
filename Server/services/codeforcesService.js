@@ -642,6 +642,18 @@ export const runIncrementalCodeforcesSync = async (
     return runFullCodeforcesReconciliation(userId, handle);
   }
 
+  // For accounts whose full history fits in a single page (< 500 submissions),
+  // a 1-page full scan uses the same 1 API call and keeps uniqueSolved exact.
+  if (options.reconcileSmallHistory) {
+    const existingUser = await User.findById(userId)
+      .select("platformStats.codeforces.totalSubmissions")
+      .lean();
+    const cachedTotal = existingUser?.platformStats?.codeforces?.totalSubmissions ?? 0;
+    if (cachedTotal < FULL_SCAN_PAGE_SIZE) {
+      return runFullCodeforcesReconciliation(userId, handle);
+    }
+  }
+
   _activeSyncs.add(key);
   console.log(`[CF] incremental sync for ${handle} (lastSubmissionId=${lastSubmissionId})`);
 

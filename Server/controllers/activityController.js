@@ -53,7 +53,8 @@ export const syncActivity = async (req, res) => {
         runIncrementalCodeforcesSync(
           user._id,
           user.codeforcesHandle,
-          user.codeforcesLastSubmissionId
+          user.codeforcesLastSubmissionId,
+          { reconcileOnAccepted: true, reconcileSmallHistory: true }
         ).catch((cfErr) => {
           console.warn("[syncActivity] Codeforces incremental sync failed:", cfErr.message);
           return null;

@@ -65,7 +65,7 @@ export const runAutoSync = async () => {
               String(user._id),
               user.codeforcesHandle,
               user.codeforcesLastSubmissionId || null,
-              { reconcileOnAccepted: true }
+              { reconcileOnAccepted: true, reconcileSmallHistory: true }
             );
           }
         }

@@ -64,18 +64,18 @@
   gap: 4px;
   pointer-events: none;
   z-index: 10;
-  min-width: 160px;
+  min-width: 180px;
+  max-width: 240px;
   box-shadow: var(--shadow-float);
 }
 
 .cf-graph__tooltip-contest {
-  font-size: var(--fs-body-md);
-  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 600;
   color: var(--color-on-surface);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 180px;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .cf-graph__tooltip-row {
