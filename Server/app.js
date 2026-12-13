@@ -55,7 +55,7 @@ app.get("/ping", (req, res) => {
 
 cron.schedule("*/5 * * * *", async () => {
   try {
-    await fetch("https://api.aalsicoders.in/ping");
+    await fetch(process.env.SERVER_URL + "/ping");
     console.log("self ping succesful");
 
   } catch (error) {
