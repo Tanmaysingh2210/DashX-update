@@ -56,6 +56,68 @@ const isThmCoolingDown = () => {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// ─── ScraperAPI key pool (balanced random selection) ────────────────────────
+
+const keyUsageCounts = new Map();
+
+/**
+ * Returns configured ScraperAPI keys from env (SCRAPER_API_KEY1, SCRAPER_API_KEY2,
+ * plus optional fallback SCRAPER_API_KEY), trimmed and deduplicated.
+ */
+export const getScraperApiKeys = () => {
+  const raw = [
+    process.env.SCRAPER_API_KEY1,
+    process.env.SCRAPER_API_KEY2,
+    process.env.SCRAPER_API_KEY,
+  ];
+  const unique = [];
+  const seen = new Set();
+  for (const val of raw) {
+    const cleaned = typeof val === "string" ? val.trim() : "";
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned);
+      unique.push(cleaned);
+    }
+  }
+  return unique;
+};
+
+/**
+ * Randomly selects a ScraperAPI key while keeping call counts strictly balanced
+ * across all configured keys (least-used with random tie-breaking).
+ *
+ * @returns {string|null} Selected API key, or null if none configured
+ */
+export const selectScraperApiKey = () => {
+  const keys = getScraperApiKeys();
+  if (keys.length === 0) return null;
+
+  let minCount = Infinity;
+  for (const k of keys) {
+    const count = keyUsageCounts.get(k) || 0;
+    if (count < minCount) minCount = count;
+  }
+
+  const candidates = keys.filter((k) => (keyUsageCounts.get(k) || 0) === minCount);
+  const selected = candidates[Math.floor(Math.random() * candidates.length)];
+  keyUsageCounts.set(selected, minCount + 1);
+
+  const keyIdx = keys.indexOf(selected) + 1;
+  console.log(`[TryHackMe] Selected ScraperAPI key #${keyIdx} (syncs: ${minCount + 1})`);
+
+  return selected;
+};
+
+export const getScraperApiKeyStats = () =>
+  getScraperApiKeys().map((k, idx) => ({
+    slot: `key_${idx + 1}`,
+    uses: keyUsageCounts.get(k) || 0,
+  }));
+
+export const resetScraperApiKeyUsage = () => {
+  keyUsageCounts.clear();
+};
+
 // ─── helper — fetch JSON from a THM API endpoint with retry ─────────────────
 
 /**
@@ -63,16 +125,23 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * Automatically retries on 429 (rate-limited) responses with exponential backoff.
  * Returns null immediately if THM is in cooldown (after a 429 HTML block).
  *
- * @param {string} apiPath  - API path e.g. "/api/v2/public-profile?username=X"
- * @param {number} retries  - Number of retries remaining (default: 3)
+ * @param {string} apiPath         - API path e.g. "/api/v2/public-profile?username=X"
+ * @param {number} retries         - Number of retries remaining (default: 3)
+ * @param {string|null} preferredApiKey - Optional key chosen for the current sync
+ * @param {Set<string>} triedKeys  - Keys already tried in this request (for 401/403 fallback)
  * @returns {Promise<object|null>} - Parsed JSON from the API, or null if cooling down
  */
-const fetchFromTHM = async (apiPath, retries = 3) => {
+const fetchFromTHM = async (
+  apiPath,
+  retries = 3,
+  preferredApiKey = null,
+  triedKeys = new Set()
+) => {
   // Skip entirely if we're in cooldown from a previous 429 block
   if (isThmCoolingDown()) return null;
 
   const targetUrl = `${THM_BASE}${apiPath}`;
-  const apiKey = process.env.SCRAPER_API_KEY;
+  const apiKey = preferredApiKey || selectScraperApiKey();
 
   let resp;
   if (apiKey) {
@@ -116,11 +185,25 @@ const fetchFromTHM = async (apiPath, retries = 3) => {
       `[TryHackMe] Rate limited (429). Retrying in ${waitMs}ms… (${retries} retries left)`
     );
     await sleep(waitMs);
-    return fetchFromTHM(apiPath, retries - 1);
+    return fetchFromTHM(apiPath, retries - 1, apiKey, triedKeys);
   }
 
   if (!resp.ok) {
-    throw new Error(`TryHackMe API error ${resp.status} for ${apiPath}`);
+    const bodySnippet = await resp.text().catch(() => "");
+    if (apiKey && (resp.status === 401 || resp.status === 403)) {
+      triedKeys.add(apiKey);
+      const allKeys = getScraperApiKeys();
+      const fallbackKey = allKeys.find((k) => !triedKeys.has(k));
+      if (fallbackKey) {
+        keyUsageCounts.set(fallbackKey, (keyUsageCounts.get(fallbackKey) || 0) + 1);
+        console.warn(
+          `[TryHackMe] ScraperAPI key #${allKeys.indexOf(apiKey) + 1} returned ${resp.status}; falling back to key #${allKeys.indexOf(fallbackKey) + 1}`
+        );
+        return fetchFromTHM(apiPath, retries, fallbackKey, triedKeys);
+      }
+    }
+    const detail = bodySnippet ? ` — ${bodySnippet.slice(0, 120).trim()}` : "";
+    throw new Error(`TryHackMe API error ${resp.status} for ${apiPath}${detail}`);
   }
 
   return resp.json();
@@ -133,15 +216,16 @@ const fetchFromTHM = async (apiPath, retries = 3) => {
  * <title> tag contains the username.
  *
  * @param {string} username
+ * @param {string|null} preferredApiKey
  * @returns {Promise<boolean>} true if the profile page exists
  */
-const validateViaProfilePage = async (username) => {
+const validateViaProfilePage = async (username, preferredApiKey = null) => {
   try {
     console.log(
       `[TryHackMe] Falling back to profile page validation for: ${username}`
     );
     const targetUrl = `${THM_BASE}/r/p/${encodeURIComponent(username)}`;
-    const apiKey = process.env.SCRAPER_API_KEY;
+    const apiKey = preferredApiKey || selectScraperApiKey();
 
     let resp;
     if (apiKey) {
@@ -194,12 +278,15 @@ const validateViaProfilePage = async (username) => {
  * @returns {Promise<{ userId: string, avatar: string|null }>}
  * @throws if user not found or request fails
  */
-export const fetchTryHackMeUserId = async (username) => {
+export const fetchTryHackMeUserId = async (username, apiKey = null) => {
   console.log(`[TryHackMe] Fetching profile for: ${username}`);
+  const selectedKey = apiKey || selectScraperApiKey();
 
   try {
     const json = await fetchFromTHM(
-      `/api/v2/public-profile?username=${encodeURIComponent(username)}`
+      `/api/v2/public-profile?username=${encodeURIComponent(username)}`,
+      3,
+      selectedKey
     );
 
     // null = cooldown active, treat as rate-limited
@@ -226,7 +313,7 @@ export const fetchTryHackMeUserId = async (username) => {
   } catch (err) {
     // If rate-limited, try the HTML fallback before giving up
     if (err.code === "RATE_LIMITED") {
-      const exists = await validateViaProfilePage(username);
+      const exists = await validateViaProfilePage(username, selectedKey);
       if (exists) {
         // User exists but we couldn't get full profile data — return minimal info
         return {
@@ -253,8 +340,9 @@ export const fetchTryHackMeUserId = async (username) => {
  * @param {string} thmUserId     - kept for API compat (now unused, username is enough)
  * @returns {Promise<Array<{ date: string, count: number }>>}
  */
-export const fetchAllTryHackMeActivity = async (username, thmUserId) => {
+export const fetchAllTryHackMeActivity = async (username, thmUserId, apiKey = null) => {
   console.log(`[TryHackMe] fetching yearly activity for: ${username}`);
+  const selectedKey = apiKey || selectScraperApiKey();
 
   const currentYear = new Date().getFullYear();
   // Fetch current year + 2 previous years to get a good history
@@ -267,7 +355,9 @@ export const fetchAllTryHackMeActivity = async (username, thmUserId) => {
       const json = await fetchFromTHM(
         `/api/v2/public-profile/yearly-activity?username=${encodeURIComponent(
           username
-        )}&year=${year}`
+        )}&year=${year}`,
+        3,
+        selectedKey
       );
 
       // null = cooldown active, skip this year
@@ -305,15 +395,19 @@ export const fetchAllTryHackMeActivity = async (username, thmUserId) => {
  */
 export const fetchCurrentYearTryHackMeActivity = async (
   username,
-  thmUserId
+  thmUserId,
+  apiKey = null
 ) => {
   console.log(`[TryHackMe] fetching current year activity for: ${username}`);
+  const selectedKey = apiKey || selectScraperApiKey();
 
   const currentYear = new Date().getFullYear();
   const json = await fetchFromTHM(
     `/api/v2/public-profile/yearly-activity?username=${encodeURIComponent(
       username
-    )}&year=${currentYear}`
+    )}&year=${currentYear}`,
+    3,
+    selectedKey
   );
 
   // null = cooldown active, or API failure
@@ -367,10 +461,13 @@ export const validateTryHackMeUsername = async (username) => {
  * @param {string} username - TryHackMe username
  * @returns {Promise<{ roomsCompleted: number, level: number, totalPoints: number } | null>}
  */
-export const fetchTryHackMeProfileStats = async (username) => {
+export const fetchTryHackMeProfileStats = async (username, apiKey = null) => {
   try {
+    const selectedKey = apiKey || selectScraperApiKey();
     const json = await fetchFromTHM(
-      `/api/v2/public-profile?username=${encodeURIComponent(username)}`
+      `/api/v2/public-profile?username=${encodeURIComponent(username)}`,
+      3,
+      selectedKey
     );
 
     // null = cooldown active

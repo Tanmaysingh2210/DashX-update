@@ -1,6 +1,11 @@
 import { fetchAllGitHubContributions, fetchCurrentYearGitHubContributions, fetchGitHubProfileStats } from "./githubService.js";
 import { fetchAllLeetCodeSubmissions, fetchCurrentYearLeetCodeSubmissions, fetchLeetCodeProfileStats } from "./leetcodeService.js";
-import { fetchAllTryHackMeActivity, fetchCurrentYearTryHackMeActivity, fetchTryHackMeProfileStats } from "./tryhackmeService.js";
+import {
+  fetchAllTryHackMeActivity,
+  fetchCurrentYearTryHackMeActivity,
+  fetchTryHackMeProfileStats,
+  selectScraperApiKey,
+} from "./tryhackmeService.js";
 import User from "../models/User.js";
 import Activity from "../models/Activity.js";
 
@@ -154,7 +159,8 @@ const fetchFromAllPlatforms = async (
   leetcodeUsername,
   tryhackmeUsername,
   tryhackmeUserId,
-  incrementalOnly
+  incrementalOnly,
+  thmApiKey = null
 ) => {
   const githubFn = incrementalOnly
     ? fetchCurrentYearGitHubContributions
@@ -173,7 +179,7 @@ const fetchFromAllPlatforms = async (
   promises.push(leetcodeUsername ? leetcodeFn(leetcodeUsername) : Promise.resolve([]));
   promises.push(
     tryhackmeUsername && tryhackmeUserId
-      ? tryhackmeFn(tryhackmeUsername, tryhackmeUserId)
+      ? tryhackmeFn(tryhackmeUsername, tryhackmeUserId, thmApiKey)
       : Promise.resolve([])
   );
 
@@ -194,7 +200,10 @@ const fetchFromAllPlatforms = async (
     console.error(`[Sync] LeetCode fetch failed:`, sourceErrors.leetcode);
   }
 
-  if (tryhackmeResult.status === "rejected") sourceErrors.tryhackme = tryhackmeResult.reason?.message;
+  if (tryhackmeResult.status === "rejected") {
+    sourceErrors.tryhackme = tryhackmeResult.reason?.message || "Unknown TryHackMe error";
+    console.error(`[Sync] TryHackMe fetch failed:`, sourceErrors.tryhackme);
+  }
 
   if (githubResult.status === "rejected" && leetcodeResult.status === "rejected" && tryhackmeResult.status === "rejected") {
     const err = new Error(
@@ -270,6 +279,8 @@ export const syncUserActivity = async (userId, githubUsername, leetcodeUsername,
   const isFirstSync = !lastSynced;
   console.log(`[Sync] mode: ${isFirstSync ? "FULL (first sync)" : "INCREMENTAL (current year only)"}`);
 
+  // Select one balanced ScraperAPI key for this user sync
+  const thmApiKey = tryhackmeUsername ? selectScraperApiKey() : null;
 
   const { githubDays, leetcodeDays, tryhackmeDays, sourceErrors } = await fetchFromAllPlatforms(
     githubUsername,
@@ -277,6 +288,7 @@ export const syncUserActivity = async (userId, githubUsername, leetcodeUsername,
     tryhackmeUsername,
     tryhackmeUserId,
     !isFirstSync,
+    thmApiKey,
   );
 
   const mergedDays = mergeDays(githubDays, leetcodeDays, tryhackmeDays);
@@ -299,7 +311,7 @@ export const syncUserActivity = async (userId, githubUsername, leetcodeUsername,
   const profilePromises = [
     fetchGitHubProfileStats(githubUsername).catch(() => null),
     leetcodeUsername ? fetchLeetCodeProfileStats(leetcodeUsername).catch(() => null) : Promise.resolve(null),
-    tryhackmeUsername ? fetchTryHackMeProfileStats(tryhackmeUsername).catch(() => null) : Promise.resolve(null),
+    tryhackmeUsername ? fetchTryHackMeProfileStats(tryhackmeUsername, thmApiKey).catch(() => null) : Promise.resolve(null),
   ];
 
   const [ghStats, lcStats, thmStats] = await Promise.all(profilePromises);
