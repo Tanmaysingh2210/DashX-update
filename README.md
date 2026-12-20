@@ -8,7 +8,7 @@
 
 ## Measure Engineering Consistency Across Coding Platforms
 
-A modern developer profile that combines **GitHub** and **LeetCode** into a unified experience, helping developers showcase continuous growth instead of isolated platform activity.
+A modern developer profile that combines **GitHub**, **LeetCode**, **TryHackMe**, and **Codeforces** into a unified experience, helping developers showcase continuous growth instead of isolated platform activity.
 
 <br>
 
@@ -49,7 +49,7 @@ A modern developer profile that combines **GitHub** and **LeetCode** into a unif
 
 ### 🌈 Unified Heatmap
 
-Track project development and problem-solving together on one timeline.
+Track development, DSA, cybersecurity labs, and competitive programming together on one timeline.
 
 <img src="./Client/src/assets/heatmap.png" width="100%"/>
 
@@ -69,9 +69,9 @@ Measure engineering consistency over time instead of relying on isolated platfor
 
 ### 📈 Weekly Insights
 
-Understand progress through weekly comparisons, productivity trends, and coding habits.
+Understand progress through weekly comparisons, platform filters, rating trends, and coding habits.
 
-<img src=".//Client/src/assets/Activity.png" width="100%"/>
+<img src="./Client/src/assets/Activity.png" width="100%"/>
 
 </td>
 
@@ -84,13 +84,13 @@ Understand progress through weekly comparisons, productivity trends, and coding 
 
 DashX started with a simple observation during my own learning journey.
 
-Whenever I was building a project, I spent days writing code, fixing bugs, designing features, and shipping updates. During those periods, my GitHub profile remained highly active while my LeetCode profile appeared almost inactive.
+Whenever I was building a project, I spent days writing code, fixing bugs, designing features, and shipping updates. During those periods, my GitHub profile remained highly active while my LeetCode or Codeforces profiles appeared almost inactive.
 
-Once the project was complete, I naturally shifted my focus towards Data Structures and Algorithms. My LeetCode activity increased significantly, while GitHub contributions slowed down.
+Once the project was complete, I naturally shifted my focus towards Data Structures, Algorithms, competitive contests, or hands-on security labs. Activity on LeetCode, Codeforces, or TryHackMe increased significantly, while GitHub contributions slowed down.
 
-Although I was coding every single day, neither platform accurately reflected my consistency.
+Although I was coding every single day, no single platform accurately reflected my consistency.
 
-Someone looking only at GitHub or only at LeetCode could easily assume I wasn't actively improving.
+Someone looking only at GitHub, only at LeetCode, or only at Codeforces could easily assume I wasn't actively improving.
 
 That became the motivation behind DashX.
 
@@ -98,35 +98,81 @@ That became the motivation behind DashX.
 
 # 🚨 Why DashX?
 
-Recruiters often evaluate developers by checking GitHub and LeetCode separately.
+Recruiters often evaluate developers by checking GitHub, LeetCode, Codeforces, and TryHackMe separately.
 
 The problem is that software engineering doesn't happen on a single platform.
 
-Developers constantly switch between building real-world applications and practicing algorithms depending on what they're currently learning.
+Developers constantly switch between building real-world applications, practicing algorithms, competing in rated contests, and completing hands-on labs depending on what they're currently learning.
 
 As a result, their engineering journey becomes fragmented across multiple platforms.
 
-DashX solves this by combining coding activity into one unified developer profile, helping recruiters evaluate **overall engineering consistency** instead of isolated platform statistics.
+DashX solves this by combining coding activity into one unified developer profile, helping recruiters evaluate **overall engineering consistency** alongside platform-specific depth.
+
+---
+
+# 🌐 Supported Platforms
+
+<table>
+<tr>
+
+<td width="25%" align="center">
+
+### GitHub
+GraphQL API
+
+Tracks daily contributions, public repositories, and powers OAuth sign-in.
+
+</td>
+
+<td width="25%" align="center">
+
+### LeetCode
+GraphQL API
+
+Tracks daily submission attempts and Easy / Medium / Hard solved breakdown.
+
+</td>
+
+<td width="25%" align="center">
+
+### TryHackMe
+Public REST API
+
+Tracks daily security lab activity, rooms completed, level, rank, and points.
+
+</td>
+
+<td width="25%" align="center">
+
+### Codeforces
+Official REST API
+
+Tracks daily submissions, unique problems solved, rating/rank, and contest rating history.
+
+</td>
+
+</tr>
+</table>
 
 ---
 
 # ⭐ Signature Features
 
-DashX is built around four core capabilities that define the platform.
+DashX is built around core capabilities that unify multi-platform developer activity.
 
 ---
 
-## 🌈 Unified Activity Heatmap
+## 🌈 Unified Multi-Platform Heatmap
 
-Unlike traditional contribution calendars, DashX merges GitHub development and LeetCode problem-solving into a single activity timeline.
+Unlike traditional contribution calendars, DashX merges **GitHub**, **LeetCode**, **TryHackMe**, and **Codeforces** into a single color-coded activity timeline (`GitHub`, `LeetCode`, `TryHackMe`, `Codeforces`, and `Combined` multi-platform days).
 
-Every day you code contributes to one unified engineering journey.
+Every day you build, practice, or compete contributes to one unified engineering journey.
 
 ---
 
 ## 📊 Developer Consistency Index (DCI)
 
-The Developer Consistency Index measures how consistently you've been active over the last 30 days.
+The Developer Consistency Index measures how consistently you've been active over the last 30 calendar days.
 
 Instead of rewarding occasional bursts of activity, DCI emphasizes sustained engineering effort.
 
@@ -134,17 +180,15 @@ Instead of rewarding occasional bursts of activity, DCI emphasizes sustained eng
 
 ## 🔥 Combined Coding Streak
 
-DashX maintains one streak across supported coding platforms.
+DashX maintains one combined current and longest streak across all connected platforms.
 
-Whether you're shipping features or solving algorithms, every productive day counts.
+Whether you're shipping features, solving DSA problems, completing TryHackMe rooms, or competing in Codeforces rounds, every productive day counts.
 
 ---
 
-## 📈 Weekly Performance Insights
+## 📈 Codeforces Rating Graph & Platform Insights
 
-Track progress week over week through productivity trends, coding habits, and personalized insights.
-
-Stay motivated by understanding how your engineering consistency evolves over time.
+Visualize your Codeforces rating progression chronologically across rated contests with rank and rating-delta tooltips, alongside platform-filterable timelines and 30-day activity breakdowns.
 
 ---
 
@@ -159,9 +203,8 @@ Stay motivated by understanding how your engineering consistency evolves over ti
 
 <img src="https://skillicons.dev/icons?i=react" width="55"/>
 
-### React
-
-Modern frontend library
+### React 19
+Vite SPA Frontend
 
 </a>
 
@@ -173,9 +216,8 @@ Modern frontend library
 
 <img src="https://skillicons.dev/icons?i=express" width="55"/>
 
-### Express.js
-
-Backend Framework
+### Express.js 5
+Node.js REST API
 
 </a>
 
@@ -188,8 +230,7 @@ Backend Framework
 <img src="https://skillicons.dev/icons?i=mongodb" width="55"/>
 
 ### MongoDB
-
-Document Database
+Mongoose 9 Cache
 
 </a>
 
@@ -202,8 +243,7 @@ Document Database
 <img src="https://skillicons.dev/icons?i=github" width="55"/>
 
 ### GitHub OAuth
-
-Passport.js
+Passport.js + JWT
 
 </a>
 
@@ -220,22 +260,7 @@ Passport.js
 <img src="https://cdn.simpleicons.org/graphql/E10098" width="55"/>
 
 ### GraphQL
-
-Query Language
-
-</a>
-
-</td>
-
-<td align="center">
-
-<a href="https://recharts.org/">
-
-<img src="https://cdn.simpleicons.org/chartdotjs/FF6384" width="55"/>
-
-### Recharts
-
-Charts & Analytics
+GitHub & LeetCode
 
 </a>
 
@@ -247,9 +272,34 @@ Charts & Analytics
 
 <img src="https://cdn.simpleicons.org/reactrouter/CA4245" width="55"/>
 
-### React Router
-
+### React Router 7
 Client Routing
+
+</a>
+
+</td>
+
+<td align="center">
+
+<a href="https://axios-http.com/">
+
+<img src="https://cdn.simpleicons.org/axios/5A29E4" width="55"/>
+
+### Axios
+Cookie-Backed API
+
+</a>
+
+</td>
+
+<td align="center">
+
+<a href="https://codeforces.com/apiHelp">
+
+<img src="https://cdn.simpleicons.org/codeforces/1F8ACB" width="55"/>
+
+### Custom SVG + REST
+Charts & Heatmaps
 
 </a>
 
@@ -265,7 +315,7 @@ Client Routing
 
 DashX is being built to become the **central developer profile** that represents a developer's complete engineering journey.
 
-The long-term vision is to support platforms such as **TryHackMe**, **Codeforces**, **CodeChef**, **HackerRank**, **GeeksforGeeks**, and many others while leveraging **Machine Learning** to provide personalized insights, productivity analysis, and developer growth recommendations.
+With **GitHub**, **LeetCode**, **TryHackMe**, and **Codeforces** live today, the roadmap continues toward additional platforms such as **HackerRank**, **CodeChef**, and **GeeksforGeeks**, plus ML-driven productivity insights and developer growth recommendations.
 
 ---
 
@@ -279,9 +329,9 @@ It was built around one simple belief:
 
 > **A developer's consistency should be measured across their entire engineering journey—not by a single platform.**
 
-Instead of treating GitHub and LeetCode as separate achievements, DashX combines both into one meaningful developer profile.
+Instead of treating development, DSA practice, security labs, and competitive programming as disconnected silos, DashX unifies them into one meaningful developer profile.
 
-Whether you're building production-ready applications or solving algorithmic problems, every effort contributes to your overall consistency.
+Whether you're building production-ready applications, solving algorithmic problems, or competing in rated contests, every effort contributes to your overall consistency.
 
 ---
 
@@ -289,23 +339,21 @@ Whether you're building production-ready applications or solving algorithmic pro
 
 <table>
 
-<tr>    
+<tr>
 
 <td width="50%">
 
 ## 🔥 Unified Developer Profile
 
-Track your engineering journey across multiple coding platforms from a single dashboard.
-
-No more switching between GitHub and LeetCode.
+Track your engineering journey across **GitHub**, **LeetCode**, **TryHackMe**, and **Codeforces** from a single dashboard with optional per-platform connections.
 
 </td>
 
 <td width="50%">
 
-## 📅 Combined Heatmap
+## 📅 Color-Coded Combined Heatmap
 
-A unique activity heatmap that merges project development and problem-solving into one visual timeline.
+A unified 52-week activity heatmap that merges all connected platforms and highlights multi-platform days in a single timeline.
 
 Understand **how consistently you've been coding**, regardless of the platform.
 
@@ -317,11 +365,9 @@ Understand **how consistently you've been coding**, regardless of the platform.
 
 <td>
 
-## 📈 Developer Consistency Score
+## 📈 Codeforces Analytics & Rating Graph
 
-Measure how consistently you've been active over the last 30 days.
-
-Instead of tracking isolated streaks, DashX evaluates your overall engineering discipline.
+Track current/max rating, rank, total and accepted submissions, unique problems solved, and an interactive contest rating progression chart.
 
 </td>
 
@@ -329,7 +375,7 @@ Instead of tracking isolated streaks, DashX evaluates your overall engineering d
 
 ## ⚡ Combined Coding Streak
 
-Building projects and solving coding problems both contribute towards maintaining your streak.
+Building projects, solving problems, completing security rooms, and submitting in contests all contribute toward maintaining your combined streak.
 
 Because consistency isn't platform-specific.
 
@@ -341,25 +387,24 @@ Because consistency isn't platform-specific.
 
 <td>
 
-## 📊 Weekly Progress Insights
+## 📊 Activity & Insights Page
 
-Compare your activity against previous weeks.
+Filter your timeline by platform and review:
 
-Stay motivated by understanding whether you're improving, slowing down, or maintaining your momentum.
+- Weekly velocity vs previous week
+- Most active weekday & peak month
+- 30-day platform percentage breakdown
+- Daily contribution average
 
 </td>
 
 <td>
 
-## 🎯 Personalized Insights
+## 🔄 Manual & Scheduled Auto-Sync
 
-Discover your:
-
-- Most productive day
-- Peak coding month
-- Daily average
-- Weekly velocity
-- Active day percentage
+- **One-click sync** refreshes connected platforms with incremental fetching
+- **Hourly background cron (`node-cron`)** auto-syncs stale accounts every 24h
+- Centralized Codeforces rate limiter (`~1 req / 2.2s`) respects official API limits
 
 </td>
 
@@ -369,19 +414,17 @@ Discover your:
 
 <td>
 
-## 🔄 One-click Sync
+## 🌐 Public Profile & SEO / OG Cards
 
-Instantly refresh your analytics and fetch the latest GitHub and LeetCode activity.
+Share `/u/:username` publicly (or toggle privacy in Settings), backed by server-rendered OpenGraph / Twitter cards, JSON-LD `ProfilePage` schema, and dynamic `sitemap.xml`.
 
 </td>
 
 <td>
 
-## 🌐 Public Developer Profile
+## ⚙️ Safe Platform Management
 
-Share a beautiful public profile that highlights your engineering consistency.
-
-Perfect for resumes, portfolios, and LinkedIn.
+Connect, update, or disconnect **LeetCode**, **TryHackMe**, and **Codeforces** independently in Settings without affecting GitHub or other platform history.
 
 </td>
 
@@ -447,7 +490,7 @@ Instead of asking:
 
 DashX answers:
 
-✅ *"This developer spent the week solving algorithmic problems while maintaining overall coding consistency."*
+✅ *"This developer spent the week solving LeetCode/Codeforces problems or practicing on TryHackMe while maintaining overall coding consistency."*
 
 Similarly,
 
@@ -455,7 +498,7 @@ Similarly,
 
 becomes
 
-✅ *"The developer was shipping features and building real-world projects."*
+✅ *"The developer was shipping features and building real-world projects on GitHub."*
 
 This results in a fairer and more accurate representation of developer growth.
 
@@ -465,12 +508,12 @@ This results in a fairer and more accurate representation of developer growth.
 
 | Traditional Workflow | DashX |
 |----------------------|--------|
-| Check GitHub separately | ✅ Unified Developer Profile |
-| Check LeetCode separately | ✅ Combined Analytics |
-| Guess coding consistency | ✅ Developer Consistency Score |
-| Separate contribution history | ✅ Unified Activity Heatmap |
-| Different streaks | ✅ Combined Coding Streak |
-| Manual evaluation | ✅ Actionable Insights |
+| Check GitHub, LeetCode, Codeforces & TryHackMe separately | ✅ Unified Developer Profile |
+| Fragmented stats across accounts | ✅ Combined & Per-Platform Analytics |
+| Guess coding consistency | ✅ Developer Consistency Index (30d) |
+| Separate contribution histories | ✅ Color-Coded Unified Activity Heatmap |
+| Isolated platform streaks | ✅ Combined Coding Streak |
+| Plain text profile links | ✅ Shareable Public Profile with OG Cards & JSON-LD |
 
 ---
 
@@ -486,44 +529,23 @@ Instead of displaying dozens of disconnected statistics, every chart, score, and
 
 Every feature exists to support that goal.
 
+---
 
 # 🏗 Engineering Behind DashX
 
 DashX isn't just a dashboard that displays statistics.
 
-Every insight shown on the platform is generated through a structured processing pipeline that collects, normalizes, analyzes, and visualizes developer activity across multiple coding platforms.
+Every insight shown on the platform is generated through a structured processing pipeline that collects, normalizes, caches, analyzes, and visualizes developer activity across multiple coding platforms—without calling external platform APIs on dashboard page renders.
 
 ---
 
 # 🔄 How DashX Works
 
 ```text
-                          GitHub
-                    (GraphQL API)
-                           │
-                           │
-                           ▼
-                   ┌────────────────┐
-                   │                │
-                   │                │
-                   │                │
-                   │                │
-                   │                │
-LeetCode           │ Developer      │
-(GraphQL API) ───► │ Intelligence   │
-                   │ Engine         │
-                   │                │
-                   │                │
-                   └────────────────┘
-                           │
-                           ▼
-                     MongoDB Cache
-                           │
-                           ▼
-                   Express REST API
-                           │
-                           ▼
-                    React Dashboard
+GitHub (GraphQL API) ──────────┐
+LeetCode (GraphQL API) ────────┤
+TryHackMe (REST API) ──────────┼──► Developer Intelligence Engine ──► MongoDB Cache ──► Express REST API ──► React Dashboard
+Codeforces (Official REST API) ┘                                     (User / Activity / CodeforcesProfile)
 ```
 
 ---
@@ -532,18 +554,14 @@ LeetCode           │ Developer      │
 
 At the heart of DashX lies the **Developer Intelligence Engine**.
 
-Instead of simply displaying raw GitHub and LeetCode statistics, DashX transforms platform-specific activity into meaningful developer insights.
+Instead of simply displaying raw platform numbers, DashX transforms platform-specific activity into meaningful developer insights:
 
-The engine is responsible for:
-
-- 🌈 Generating the Unified Activity Heatmap
+- 🌈 Generating the Unified 4-Platform Activity Heatmap
 - 📊 Calculating the Developer Consistency Index (DCI)
-- 🔥 Maintaining the Combined Coding Streak
-- 📅 Building Activity Timelines
-- 📈 Generating Weekly Progress Reports
-- 📉 Producing Productivity Insights
-
-Every metric displayed on DashX is generated by this processing engine.
+- 🔥 Maintaining the Combined Current & Longest Coding Streak
+- 📅 Building Platform-Filtered Activity Timelines
+- 📈 Plotting Codeforces Contest Rating Progression
+- 📉 Producing Weekly Velocity & 30-Day Breakdowns
 
 ---
 
@@ -553,11 +571,9 @@ Building DashX required solving several non-trivial engineering problems.
 
 ### 🌈 Unified Activity Heatmap
 
-GitHub and LeetCode expose activity using completely different data structures.
+GitHub, LeetCode, TryHackMe, and Codeforces expose activity using completely different schemas and timestamps.
 
-DashX first normalizes both datasets into a common activity model before generating a single combined heatmap.
-
-This allows project development and problem-solving to appear on one continuous timeline.
+DashX normalizes all platforms into UTC `"YYYY-MM-DD"` daily records inside a single `Activity` collection (`{ userId, date, githubCount, leetcodeCount, tryhackmeCount, codeforcesCount, totalCount }`), allowing all activity to render on one continuous timeline.
 
 ---
 
@@ -565,34 +581,25 @@ This allows project development and problem-solving to appear on one continuous 
 
 Traditional streak calculations only consider one platform.
 
-DashX continues a streak whenever meaningful coding activity exists on **any supported platform**.
-
-Whether you're building software or solving algorithmic problems, your engineering consistency is preserved.
+DashX continues a streak whenever activity exists on **any connected platform**, using pure UTC date arithmetic to prevent DST or server-timezone drift.
 
 ---
 
 ### 📊 Developer Consistency Index (DCI)
 
-Rather than rewarding occasional bursts of activity, DashX evaluates coding consistency over a rolling 30-day period.
+Rather than rewarding occasional bursts of activity, DashX evaluates coding consistency across the last 30 calendar days.
 
-This encourages sustainable learning habits instead of short-term spikes.
+This encourages sustainable engineering habits instead of short-term spikes.
 
 ---
 
-### 🔄 Cross-Platform Synchronization
+### 🔄 Rate-Limited & Incremental Synchronization
 
-Each platform provides data differently.
+Each external platform has strict constraints:
 
-DashX handles:
-
-- Different response structures
-- Missing activity
-- API failures
-- Timestamp normalization
-- Partial responses
-- Delayed updates
-
-before generating analytics.
+- **Initial vs Incremental Sync:** Full history is fetched when connecting (`lastSynced === null` or initial Codeforces connect), while repeat syncs fetch current-year calendars or incremental Codeforces submissions since `codeforcesLastSubmissionId`.
+- **No Submission Bloat:** Codeforces scans submissions in memory and persists only daily `Activity.codeforcesCount`, `CodeforcesProfile` (profile + rating history), and cached summary stats (`totalSubmissions`, `acceptedSubmissions`, `uniqueSolved`) on `User`.
+- **Centralized Throttling & Resilience:** Codeforces API calls pass through a centralized request queue (`~1 req / 2.2s`), TryHackMe implements a 30-minute cooldown on `429` checkpoints, and failed API calls never overwrite previously cached valid stats.
 
 ---
 
@@ -600,13 +607,13 @@ before generating analytics.
 
 | Layer | Responsibility |
 |--------|----------------|
-| React | Interactive user interface |
-| Express.js | REST API & business logic |
-| Passport.js | GitHub OAuth authentication |
-| MongoDB | Analytics & session storage |
-| GitHub GraphQL API | GitHub activity |
-| LeetCode GraphQL API | Coding statistics |
-| Recharts | Interactive visualizations |
+| React 19 + Vite | Interactive SPA dashboard, SVG heatmap & rating graph |
+| React Router 7 | Protected app routes & public `/u/:username` profiles |
+| Express.js 5 | REST API, validation, SEO/OG HTML & background jobs |
+| Passport.js + JWT | GitHub OAuth & HTTP-only `dashx_token` cookie auth |
+| MongoDB + Mongoose 9 | Cached `User`, `Activity`, and `CodeforcesProfile` collections |
+| `node-cron` | Hourly background auto-sync & keep-alive scheduling |
+| Platform Services | GitHub GraphQL, LeetCode GraphQL, TryHackMe REST, Codeforces REST |
 
 ---
 
@@ -615,8 +622,9 @@ before generating analytics.
 ```text
 DashX
 │
-├── client
+├── Client
 │   └── src
+│       ├── api
 │       ├── assets
 │       ├── components
 │       ├── context
@@ -625,13 +633,15 @@ DashX
 │       ├── styles
 │       └── utils
 │
-├── server
+├── Server
 │   ├── config
 │   ├── controllers
+│   ├── jobs
 │   ├── middleware
 │   ├── models
 │   ├── routes
 │   ├── services
+│   ├── tests
 │   └── utils
 │
 └── README.md
@@ -641,9 +651,9 @@ DashX
 
 # 💡 Why This Architecture?
 
-DashX was designed with scalability in mind.
+DashX was designed with modularity and scalability in mind.
 
-Adding support for another coding platform doesn't require redesigning the dashboard.
+Adding support for another coding platform doesn't require redesigning the dashboard or duplicating activity storage.
 
 Every new platform follows the same pipeline:
 
@@ -651,22 +661,22 @@ Every new platform follows the same pipeline:
 New Platform
       │
       ▼
-Fetch Activity
+Fetch Activity (Service)
       │
       ▼
-Normalize Data
+Normalize by UTC Date
+      │
+      ▼
+MongoDB Activity & Cached Stats
       │
       ▼
 Developer Intelligence Engine
       │
       ▼
-Generate Insights
-      │
-      ▼
-Dashboard
+Dashboard / Activity / Public Profile
 ```
 
-This architecture allows DashX to scale from two supported platforms today to many more in the future without changing the core analytics engine.
+This architecture scaled DashX smoothly from two platforms to **GitHub**, **LeetCode**, **TryHackMe**, and **Codeforces**, and stays ready for future integrations.
 
 ---
 
@@ -696,27 +706,20 @@ This architecture allows DashX to scale from two supported platforms today to ma
 
 # 🔐 Authentication
 
-DashX uses **GitHub OAuth** powered by **Passport.js** for secure authentication.
+DashX uses **GitHub OAuth** powered by **Passport.js** and stateless **JWT** authentication stored in an HTTP-only `dashx_token` cookie.
 
 ```text
 Developer
-
-↓
-
+   │
+   ▼
 Login with GitHub
-
-↓
-
-GitHub OAuth
-
-↓
-
-Passport.js
-
-↓
-
-Secure Session
-
-↓
-
-Dashboard
+   │
+   ▼
+GitHub OAuth (Passport.js)
+   │
+   ▼
+HTTP-Only JWT Cookie (dashx_token)
+   │
+   ▼
+Dashboard (Optional LeetCode / TryHackMe / Codeforces Connections)
+```
