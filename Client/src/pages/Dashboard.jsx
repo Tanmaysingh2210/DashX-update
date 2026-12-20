@@ -69,6 +69,7 @@ const Dashboard = () => {
   const { user, refreshUser } = useAuth();
   const { days, stats, platformStats, loading, syncing, error, clearError, loadAll, sync } = useActivity();
   const [cfRatingHistory, setCfRatingHistory] = useState([]);
+  const [lcRatingHistory, setLcRatingHistory] = useState([]);
 
   // ── initial sync state ──
   const [initialSyncing, setInitialSyncing] = useState(false);
@@ -90,6 +91,18 @@ const Dashboard = () => {
       setCfRatingHistory([]);
     }
   }, [user?.codeforcesHandle, stats?.lastSynced]);
+
+  useEffect(() => {
+    if (user?.leetcodeUsername) {
+      api.get("/activity/leetcode-rating-history")
+        .then((res) => {
+          if (res.data?.success) setLcRatingHistory(res.data.ratingHistory || []);
+        })
+        .catch(() => {});
+    } else {
+      setLcRatingHistory([]);
+    }
+  }, [user?.leetcodeUsername, stats?.lastSynced]);
 
   useEffect(() => {
     // If the user has synced data, just load normally
@@ -447,6 +460,25 @@ const Dashboard = () => {
                 delay={120}
               />
             )}
+            {user?.leetcodeUsername && (
+              <StatCard
+                label="LeetCode rating"
+                value={platformStats?.leetcode?.rating ?? "Unrated"}
+                sub={
+                  platformStats?.leetcode?.maxRating
+                    ? `Peak: ${platformStats.leetcode.maxRating}${
+                        platformStats.leetcode.topPercentage != null
+                          ? ` (Top ${platformStats.leetcode.topPercentage}%)`
+                          : ""
+                      }`
+                    : `${platformStats?.leetcode?.totalSolved ?? 0} problems solved`
+                }
+                icon={<LeetCodeIcon />}
+                accent="tertiary"
+                subTone="warning"
+                delay={135}
+              />
+            )}
             {user?.tryhackmeUsername && (
               <StatCard
                 label="TryHackMe events"
@@ -535,11 +567,13 @@ const Dashboard = () => {
             )}
           </div>
 
-          {user?.codeforcesHandle && (
+          {(user?.codeforcesHandle || user?.leetcodeUsername) && (
             <div className="card fade-up" style={{ animationDelay: "280ms" }}>
               <CodeforcesRatingGraph
                 ratingHistory={cfRatingHistory}
                 handle={user.codeforcesHandle}
+                leetcodeHistory={lcRatingHistory}
+                leetcodeUsername={user.leetcodeUsername}
               />
             </div>
           )}
@@ -572,6 +606,10 @@ const Dashboard = () => {
                     value: platformStats?.leetcode
                       ? <DifficultyBadges easy={platformStats.leetcode.easy} medium={platformStats.leetcode.medium} hard={platformStats.leetcode.hard} />
                       : "—",
+                  },
+                  {
+                    label: "Contest rating",
+                    value: platformStats?.leetcode?.rating ?? "Unrated",
                   },
                   { label: "Username", value: `${user?.leetcodeUsername}`, mono: true },
                 ]}

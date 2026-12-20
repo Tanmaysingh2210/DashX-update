@@ -20,15 +20,21 @@
   flex-wrap: wrap;
 }
 
+.cf-graph__title-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .cf-graph__title-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex-wrap: wrap;
   color: var(--color-on-surface);
 }
 
 .cf-graph__handle-link {
-  color: var(--color-primary);
   font-size: var(--fs-label-md);
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -36,15 +42,89 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
+.cf-graph__handle-link--cf {
+  color: #38bdf8;
+}
+
+.cf-graph__handle-link--lc {
+  color: #ffb867;
+}
+
 .cf-graph__handle-link:hover {
   opacity: 0.8;
   text-decoration: underline;
+}
+
+.cf-graph__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.cf-graph__filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--fill-ghost);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 3px;
+}
+
+.cf-graph__filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: calc(var(--radius-md) - 2px);
+  border: none;
+  background: transparent;
+  color: var(--color-outline);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.cf-graph__filter-btn:hover {
+  color: var(--color-on-surface);
+}
+
+.cf-graph__filter-btn.active {
+  background: var(--color-surface-high);
+  color: var(--color-on-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .cf-graph__legend {
   display: flex;
   gap: var(--space-4);
   align-items: center;
+  flex-wrap: wrap;
+}
+
+.cf-graph__series-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cf-graph__swatch {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  border-top-width: 2px;
+}
+
+.cf-graph__swatch--cf {
+  border-top-style: solid;
+  border-top-color: #38bdf8;
+}
+
+.cf-graph__swatch--lc {
+  border-top-style: dashed;
+  border-top-color: #ffb867;
 }
 
 .cf-graph__svg-wrap {
@@ -64,9 +144,24 @@
   gap: 4px;
   pointer-events: none;
   z-index: 10;
-  min-width: 180px;
-  max-width: 240px;
+  min-width: 185px;
+  max-width: 245px;
   box-shadow: var(--shadow-float);
+}
+
+.cf-graph__tooltip-platform {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cf-graph__tooltip-platform--cf {
+  color: #38bdf8;
+}
+
+.cf-graph__tooltip-platform--lc {
+  color: #ffb867;
 }
 
 .cf-graph__tooltip-contest {

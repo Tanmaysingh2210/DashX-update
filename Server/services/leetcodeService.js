@@ -297,3 +297,79 @@ export const fetchLeetCodeProfileStats = async (username) => {
     hard: byDifficulty["Hard"] || 0,
   };
 };
+
+// ─── contest rating + rating history ─────────────────────────────────────────
+
+const CONTEST_RANKING_QUERY = `
+  query getContestRanking($username: String!) {
+    userContestRanking(username: $username) {
+      attendedContestsCount
+      rating
+      globalRanking
+      topPercentage
+    }
+    userContestRankingHistory(username: $username) {
+      attended
+      rating
+      ranking
+      problemsSolved
+      totalProblems
+      contest {
+        title
+        startTime
+      }
+    }
+  }
+`;
+
+/**
+ * Fetches LeetCode contest rating summary and chronological attended contest history.
+ * Returns null rating fields gracefully when a user has not attended rated contests.
+ *
+ * @param {string} username - LeetCode username
+ */
+export const fetchLeetCodeContestRanking = async (username) => {
+  const data = await leetcodeRequest(CONTEST_RANKING_QUERY, { username });
+  const ranking = data?.userContestRanking || null;
+  const rawHistory = Array.isArray(data?.userContestRankingHistory)
+    ? data.userContestRankingHistory
+    : [];
+
+  const ratingHistory = rawHistory
+    .filter(
+      (entry) =>
+        entry?.attended &&
+        entry?.contest?.startTime != null &&
+        typeof entry?.rating === "number"
+    )
+    .map((entry) => ({
+      contestTitle: entry.contest.title || "LeetCode Contest",
+      startTimeSeconds: entry.contest.startTime,
+      rating: Math.round(entry.rating),
+      ranking: entry.ranking ?? null,
+      problemsSolved: entry.problemsSolved ?? null,
+      totalProblems: entry.totalProblems ?? null,
+    }))
+    .sort((a, b) => a.startTimeSeconds - b.startTimeSeconds);
+
+  const currentRating =
+    ranking?.rating != null
+      ? Math.round(ranking.rating)
+      : ratingHistory.length > 0
+        ? ratingHistory[ratingHistory.length - 1].rating
+        : null;
+
+  const maxRating =
+    ratingHistory.length > 0
+      ? Math.max(...ratingHistory.map((h) => h.rating), currentRating ?? 0)
+      : currentRating;
+
+  return {
+    rating: currentRating,
+    maxRating,
+    globalRanking: ranking?.globalRanking ?? null,
+    topPercentage: ranking?.topPercentage ?? null,
+    attendedContests: ranking?.attendedContestsCount ?? ratingHistory.length,
+    ratingHistory,
+  };
+};

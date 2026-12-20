@@ -261,6 +261,11 @@ export const getPlatformStats = async (req, res) => {
           easy: cached.leetcode?.easy ?? 0,
           medium: cached.leetcode?.medium ?? 0,
           hard: cached.leetcode?.hard ?? 0,
+          rating: cached.leetcode?.rating ?? null,
+          maxRating: cached.leetcode?.maxRating ?? null,
+          globalRanking: cached.leetcode?.globalRanking ?? null,
+          topPercentage: cached.leetcode?.topPercentage ?? null,
+          attendedContests: cached.leetcode?.attendedContests ?? 0,
           attemptsThisWeek: weeklyLeetcode,
           username: user.leetcodeUsername,
           lastActive: lastLcDay?.date || null,
@@ -366,6 +371,32 @@ export const cleanupZeroDays = async (req, res) => {
     res.status(200).json({ success: true, message: `Removed ${result.deletedCount} zero-count documents`, deletedCount: result.deletedCount });
   } catch (err) {
     console.error("[cleanupZeroDays] error:", err.message);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+// ─── GET /activity/leetcode-rating-history ──────────────────────────────────
+
+/**
+ * Returns the cached LeetCode contest rating history for the authenticated user.
+ */
+export const getLeetCodeRatingHistory = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id)
+      .select("leetcodeUsername +leetcodeRatingHistory")
+      .lean();
+
+    if (!user?.leetcodeUsername) {
+      return res.status(200).json({ success: true, username: null, ratingHistory: [] });
+    }
+
+    res.status(200).json({
+      success: true,
+      username: user.leetcodeUsername,
+      ratingHistory: user.leetcodeRatingHistory ?? [],
+    });
+  } catch (err) {
+    console.error("[getLeetCodeRatingHistory] error:", err.message);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };

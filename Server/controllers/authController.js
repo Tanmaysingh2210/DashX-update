@@ -252,6 +252,18 @@ export const disconnectPlatform = async (req, res) => {
     const updates = {};
     if (platform === "leetcode") {
       updates.leetcodeUsername = null;
+      updates.leetcodeRatingHistory = [];
+      updates["platformStats.leetcode"] = {
+        totalSolved: 0,
+        easy: 0,
+        medium: 0,
+        hard: 0,
+        rating: null,
+        maxRating: null,
+        globalRanking: null,
+        topPercentage: null,
+        attendedContests: 0,
+      };
     }
     if (platform === "tryhackme") {
       updates.tryhackmeUsername = null;

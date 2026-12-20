@@ -282,6 +282,24 @@ const PublicProfile = () => {
               delay={120}
             />
           )}
+          {profile.leetcodeUsername && (
+            <PublicStatCard
+              label="LeetCode rating"
+              value={pStats.leetcode?.rating ?? "Unrated"}
+              sub={
+                pStats.leetcode?.maxRating
+                  ? `Peak: ${pStats.leetcode.maxRating}${
+                      pStats.leetcode.topPercentage != null
+                        ? ` (Top ${pStats.leetcode.topPercentage}%)`
+                        : ""
+                    }`
+                  : `${pStats.leetcode?.totalSolved ?? 0} problems solved`
+              }
+              icon={<LeetCodeIcon />}
+              accent="tertiary"
+              delay={135}
+            />
+          )}
           {profile.tryhackmeUsername && (
             <PublicStatCard
               label="TryHackMe events"

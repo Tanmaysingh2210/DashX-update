@@ -1,5 +1,10 @@
 import { fetchAllGitHubContributions, fetchCurrentYearGitHubContributions, fetchGitHubProfileStats } from "./githubService.js";
-import { fetchAllLeetCodeSubmissions, fetchCurrentYearLeetCodeSubmissions, fetchLeetCodeProfileStats } from "./leetcodeService.js";
+import {
+  fetchAllLeetCodeSubmissions,
+  fetchCurrentYearLeetCodeSubmissions,
+  fetchLeetCodeProfileStats,
+  fetchLeetCodeContestRanking,
+} from "./leetcodeService.js";
 import {
   fetchAllTryHackMeActivity,
   fetchCurrentYearTryHackMeActivity,
@@ -305,16 +310,17 @@ export const syncUserActivity = async (userId, githubUsername, leetcodeUsername,
   const totalDays = allActiveDays.length;
   const totalContributions = allActiveDays.reduce((s, d) => s + d.totalCount, 0);
 
-  // ── fetch platform profile stats (public repos, problems solved, rooms completed) ──
+  // ── fetch platform profile stats (public repos, problems solved, rooms completed, LC contest rating) ──
   // These are cached in User.platformStats so the dashboard never needs to hit external APIs.
-  // Use Promise.allSettled so one failure doesn't block others.
+  // Use Promise.all so one failure doesn't block others.
   const profilePromises = [
     fetchGitHubProfileStats(githubUsername).catch(() => null),
     leetcodeUsername ? fetchLeetCodeProfileStats(leetcodeUsername).catch(() => null) : Promise.resolve(null),
+    leetcodeUsername ? fetchLeetCodeContestRanking(leetcodeUsername).catch(() => null) : Promise.resolve(null),
     tryhackmeUsername ? fetchTryHackMeProfileStats(tryhackmeUsername, thmApiKey).catch(() => null) : Promise.resolve(null),
   ];
 
-  const [ghStats, lcStats, thmStats] = await Promise.all(profilePromises);
+  const [ghStats, lcStats, lcContest, thmStats] = await Promise.all(profilePromises);
 
   // Only overwrite a platform's cached stats if the fetch succeeded.
   // This prevents good cached data from being wiped when a platform is rate-limited.
@@ -323,12 +329,18 @@ export const syncUserActivity = async (userId, githubUsername, leetcodeUsername,
     platformStatsUpdate["platformStats.github"] = { publicRepos: ghStats.publicRepos ?? 0 };
   }
   if (lcStats) {
-    platformStatsUpdate["platformStats.leetcode"] = {
-      totalSolved: lcStats.totalSolved ?? 0,
-      easy: lcStats.easy ?? 0,
-      medium: lcStats.medium ?? 0,
-      hard: lcStats.hard ?? 0,
-    };
+    platformStatsUpdate["platformStats.leetcode.totalSolved"] = lcStats.totalSolved ?? 0;
+    platformStatsUpdate["platformStats.leetcode.easy"] = lcStats.easy ?? 0;
+    platformStatsUpdate["platformStats.leetcode.medium"] = lcStats.medium ?? 0;
+    platformStatsUpdate["platformStats.leetcode.hard"] = lcStats.hard ?? 0;
+  }
+  if (lcContest) {
+    platformStatsUpdate["platformStats.leetcode.rating"] = lcContest.rating ?? null;
+    platformStatsUpdate["platformStats.leetcode.maxRating"] = lcContest.maxRating ?? null;
+    platformStatsUpdate["platformStats.leetcode.globalRanking"] = lcContest.globalRanking ?? null;
+    platformStatsUpdate["platformStats.leetcode.topPercentage"] = lcContest.topPercentage ?? null;
+    platformStatsUpdate["platformStats.leetcode.attendedContests"] = lcContest.attendedContests ?? 0;
+    platformStatsUpdate.leetcodeRatingHistory = lcContest.ratingHistory ?? [];
   }
   if (thmStats) {
     platformStatsUpdate["platformStats.tryhackme"] = {
@@ -339,7 +351,7 @@ export const syncUserActivity = async (userId, githubUsername, leetcodeUsername,
     };
   }
 
-  console.log(`[Sync] platform stats fetched — GitHub: ${!!ghStats}, LeetCode: ${!!lcStats}, TryHackMe: ${!!thmStats}`);
+  console.log(`[Sync] platform stats fetched — GitHub: ${!!ghStats}, LeetCode: ${!!lcStats}, LC Rating: ${!!lcContest}, TryHackMe: ${!!thmStats}`);
 
   // persist longestStreak to User — $max means it only updates if new value is higher
   // so a personal best is never accidentally lowered by a partial sync

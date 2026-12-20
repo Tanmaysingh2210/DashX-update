@@ -107,6 +107,11 @@ const userSchema = new Schema(
         easy: { type: Number, default: 0 },
         medium: { type: Number, default: 0 },
         hard: { type: Number, default: 0 },
+        rating: { type: Number, default: null },
+        maxRating: { type: Number, default: null },
+        globalRanking: { type: Number, default: null },
+        topPercentage: { type: Number, default: null },
+        attendedContests: { type: Number, default: 0 },
       },
       tryhackme: {
         roomsCompleted: { type: Number, default: null },
@@ -123,6 +128,22 @@ const userSchema = new Schema(
         acceptedSubmissions: { type: Number, default: 0 },
         uniqueSolved: { type: Number, default: 0 },
       },
+    },
+
+    // Cached LeetCode contest rating history (excluded from default queries)
+    leetcodeRatingHistory: {
+      type: [
+        {
+          contestTitle: String,
+          startTimeSeconds: Number,
+          rating: Number,
+          ranking: Number,
+          problemsSolved: Number,
+          totalProblems: Number,
+        },
+      ],
+      default: [],
+      select: false,
     },
   },
   {

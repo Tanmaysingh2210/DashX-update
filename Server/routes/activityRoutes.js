@@ -4,6 +4,7 @@ import {
   getHeatmap,
   getStats,
   getPlatformStats,
+  getLeetCodeRatingHistory,
   validateUsernames,
   cleanupZeroDays
 } from "../controllers/activityController.js";
@@ -39,6 +40,12 @@ router.get("/stats", getStats);
  * (GitHub repos, LeetCode problems solved, THM rooms completed)
  */
 router.get("/platform-stats", getPlatformStats);
+
+/**
+ * GET /activity/leetcode-rating-history
+ * Returns cached LeetCode contest rating progression
+ */
+router.get("/leetcode-rating-history", getLeetCodeRatingHistory);
 
 /**
  * POST /activity/validate
