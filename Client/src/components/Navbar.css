@@ -119,6 +119,23 @@
   }
 }
 
+@media (max-width: 640px) {
+  .navbar__inner {
+    height: 56px;
+    gap: 12px;
+  }
+
+  .navbar__brand {
+    font-size: 20px;
+  }
+
+  .navbar__actions .btn {
+    padding: 8px 14px;
+    font-size: 13px;
+    min-height: 36px;
+  }
+}
+
 /* ── avatar dropdown ── */
 
 .navbar__avatar-wrap {

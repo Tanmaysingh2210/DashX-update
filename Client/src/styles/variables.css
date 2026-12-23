@@ -514,3 +514,9 @@ h4 {
     line-height: 40px;
   }
 }
+
+@media (max-width: 374px) {
+  .page {
+    padding: 0 12px;
+  }
+}

@@ -15,7 +15,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   OctahedronGeometry,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
@@ -47,6 +47,19 @@ const CAMERA_PRESETS = {
   top: { theta: 0.0, phi: 1.48, radius: 36.5, targetY: 0.0 },
   orbit: { theta: -0.66, phi: 0.46, radius: 30.2, targetY: 1.05 },
 };
+
+function getCameraFraming(mode, w, h) {
+  const base = CAMERA_PRESETS[mode] || CAMERA_PRESETS["3d"];
+  const aspect = Math.max(0.75, w / Math.max(1, h));
+  const isCompact = w < 520;
+  const fov = w < 420 ? 39 : isCompact ? 36 : 34;
+  const radiusScale = aspect < 1.55 ? Math.min(1.4, 1.55 / aspect) : 1;
+  return {
+    ...base,
+    fov,
+    radius: Number((base.radius * radiusScale).toFixed(2)),
+  };
+}
 
 const SIDEWALK_Y = 0.05;
 const DIM_LIGHT_COLOR = new Color("#17122c");
@@ -121,19 +134,22 @@ export default function Home3DMatrix({
     }
 
     const width = mount.clientWidth || 520;
-    const height = mount.clientHeight || 295;
+    const height = mount.clientHeight || 315;
+    const isCompactInit = width < 520;
+    const initFraming = getCameraFraming("3d", width, height);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
+    const dpr = window.devicePixelRatio || 1;
+    renderer.setPixelRatio(isCompactInit ? Math.min(dpr, 1.5) : Math.min(dpr, 2));
+    renderer.setSize(width, height, false);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFSoftShadowMap;
+    renderer.shadowMap.type = PCFShadowMap;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     mount.innerHTML = "";
     mount.appendChild(renderer.domElement);
 
     const scene = new Scene();
-    const camera = new PerspectiveCamera(34, width / height, 0.2, 160);
+    const camera = new PerspectiveCamera(initFraming.fov, width / height, 0.2, 160);
 
     // Balanced twilight architectural lighting: sky-ground hemi + crisp key shadow + purple rim
     const ambient = new AmbientLight("#bcb2f0", 0.5);
@@ -142,11 +158,12 @@ export default function Home3DMatrix({
     const hemi = new HemisphereLight("#8ba4f8", "#130d24", 0.78);
     scene.add(hemi);
 
+    const shadowRes = isCompactInit ? 1024 : 1536;
     const keyLight = new DirectionalLight("#f5f3ff", 2.05);
     keyLight.position.set(19, 27, 17);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.width = 1536;
-    keyLight.shadow.mapSize.height = 1536;
+    keyLight.shadow.mapSize.width = shadowRes;
+    keyLight.shadow.mapSize.height = shadowRes;
     keyLight.shadow.camera.near = 6;
     keyLight.shadow.camera.far = 75;
     keyLight.shadow.camera.left = -16.5;
@@ -629,28 +646,36 @@ export default function Home3DMatrix({
     };
 
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const isCoarsePointer = window.matchMedia?.("(pointer: coarse)").matches;
+
+    let activePresetMode = "3d";
+    let isCustomViewAngle = false;
 
     const cam = {
-      theta: CAMERA_PRESETS["3d"].theta,
-      phi: CAMERA_PRESETS["3d"].phi,
-      radius: CAMERA_PRESETS["3d"].radius,
-      targetY: CAMERA_PRESETS["3d"].targetY,
-      goalTheta: CAMERA_PRESETS["3d"].theta,
-      goalPhi: CAMERA_PRESETS["3d"].phi,
-      goalRadius: CAMERA_PRESETS["3d"].radius,
-      goalTargetY: CAMERA_PRESETS["3d"].targetY,
+      theta: initFraming.theta,
+      phi: initFraming.phi,
+      radius: initFraming.radius,
+      targetY: initFraming.targetY,
+      goalTheta: initFraming.theta,
+      goalPhi: initFraming.phi,
+      goalRadius: initFraming.radius,
+      goalTargetY: initFraming.targetY,
       dragging: false,
       downX: 0,
       downY: 0,
       lastX: 0,
       lastY: 0,
       movedPx: 0,
+      maxPointers: 0,
+      lastPinchDist: 0,
     };
 
     cameraControlRef.current = {
       setPreset: (mode) => {
-        const p = CAMERA_PRESETS[mode] || CAMERA_PRESETS["3d"];
+        activePresetMode = mode;
+        isCustomViewAngle = false;
+        const w = mount.clientWidth || width;
+        const h = mount.clientHeight || height;
+        const p = getCameraFraming(mode, w, h);
         cam.goalTheta = p.theta;
         cam.goalPhi = p.phi;
         cam.goalRadius = p.radius;
@@ -662,7 +687,14 @@ export default function Home3DMatrix({
     const pointerNdc = new Vector2(-99, -99);
     const scratchColor = new Color();
     const composedDetailMat = new Matrix4();
+    const activePointers = new Map();
     let localHoverId = null;
+
+    const getPinchDistance = () => {
+      const pts = Array.from(activePointers.values());
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    };
 
     const updateTooltipPosition = (clientX, clientY) => {
       const tip = tooltipRef.current;
@@ -696,31 +728,59 @@ export default function Home3DMatrix({
     const dom = renderer.domElement;
 
     const onPointerDown = (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      cam.maxPointers = Math.max(cam.maxPointers, activePointers.size);
+      dom.setPointerCapture?.(e.pointerId);
+
+      if (activePointers.size === 2) {
+        cam.lastPinchDist = getPinchDistance();
+        cam.movedPx = 99;
+        return;
+      }
+
       cam.dragging = true;
       cam.downX = e.clientX;
       cam.downY = e.clientY;
       cam.lastX = e.clientX;
       cam.lastY = e.clientY;
       cam.movedPx = 0;
+      cam.maxPointers = 1;
 
-      if (!isCoarsePointer) {
+      if (e.pointerType !== "touch") {
         propsRef.current.onDragStateChange?.(true);
         dom.style.cursor = "grabbing";
-        dom.setPointerCapture?.(e.pointerId);
       }
     };
 
     const onPointerMove = (e) => {
-      if (cam.dragging && !isCoarsePointer) {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // Two-finger pinch-to-zoom on touch screens
+      if (activePointers.size === 2) {
+        const dist = getPinchDistance();
+        if (cam.lastPinchDist > 0 && dist > 0) {
+          const delta = dist - cam.lastPinchDist;
+          cam.goalRadius = Math.max(18, Math.min(54, cam.goalRadius - delta * 0.09));
+          isCustomViewAngle = true;
+          setIsCustomAngle(true);
+        }
+        cam.lastPinchDist = dist;
+        return;
+      }
+
+      if (cam.dragging && activePointers.size === 1) {
         const dx = e.clientX - cam.lastX;
         const dy = e.clientY - cam.lastY;
         cam.lastX = e.clientX;
         cam.lastY = e.clientY;
         cam.movedPx += Math.hypot(dx, dy);
 
-        if (cam.movedPx > 4) {
-          cam.goalTheta -= dx * 0.0075;
-          cam.goalPhi = Math.max(0.24, Math.min(1.46, cam.goalPhi - dy * 0.0065));
+        if (cam.movedPx > 5) {
+          cam.goalTheta -= dx * 0.0078;
+          cam.goalPhi = Math.max(0.24, Math.min(1.46, cam.goalPhi - dy * 0.0068));
+          isCustomViewAngle = true;
           setIsCustomAngle(true);
           if (localHoverId !== null) {
             localHoverId = null;
@@ -730,7 +790,7 @@ export default function Home3DMatrix({
         }
       }
 
-      if (isCoarsePointer) return;
+      if (e.pointerType === "touch") return;
 
       const hitId = raycastBuilding(e.clientX, e.clientY);
       if (hitId !== null) {
@@ -750,23 +810,36 @@ export default function Home3DMatrix({
     };
 
     const onPointerUp = (e) => {
-      if (!cam.dragging) return;
-      cam.dragging = false;
-      propsRef.current.onDragStateChange?.(false);
+      activePointers.delete(e.pointerId);
       dom.releasePointerCapture?.(e.pointerId);
 
+      if (activePointers.size === 1) {
+        const remaining = Array.from(activePointers.values())[0];
+        cam.lastX = remaining.x;
+        cam.lastY = remaining.y;
+        cam.lastPinchDist = 0;
+        return;
+      }
+
+      if (!cam.dragging) return;
+      cam.dragging = false;
+      cam.lastPinchDist = 0;
+      propsRef.current.onDragStateChange?.(false);
+
       const travel = Math.hypot(e.clientX - cam.downX, e.clientY - cam.downY);
-      if (travel < 6) {
+      if (travel < 8 && cam.maxPointers === 1) {
         const hitId = raycastBuilding(e.clientX, e.clientY);
         if (hitId !== null) {
           propsRef.current.onSelectDay?.(hitId);
         }
       }
-      dom.style.cursor = localHoverId !== null ? "pointer" : isCoarsePointer ? "default" : "grab";
+      cam.maxPointers = 0;
+      dom.style.cursor = localHoverId !== null ? "pointer" : e.pointerType === "touch" ? "default" : "grab";
     };
 
-    const onPointerLeave = () => {
-      if (cam.dragging) {
+    const onPointerLeave = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0 && cam.dragging) {
         cam.dragging = false;
         propsRef.current.onDragStateChange?.(false);
       }
@@ -784,11 +857,20 @@ export default function Home3DMatrix({
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
-      const w = Math.max(240, Math.floor(entry.contentRect.width));
+      const w = Math.max(220, Math.floor(entry.contentRect.width));
       const h = Math.max(190, Math.floor(entry.contentRect.height));
+      const framing = getCameraFraming(activePresetMode, w, h);
+      const curDpr = window.devicePixelRatio || 1;
+
+      renderer.setPixelRatio(w < 520 ? Math.min(curDpr, 1.5) : Math.min(curDpr, 2));
+      camera.fov = framing.fov;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(w, h, false);
+
+      if (!isCustomViewAngle) {
+        cam.goalRadius = framing.radius;
+      }
     });
     resizeObserver.observe(mount);
 
@@ -994,7 +1076,7 @@ export default function Home3DMatrix({
   return (
     <div className="home-3d">
       <div className="home-3d__toolbar">
-        <span className="home-3d__hint mono">Drag to rotate · Hover or tap buildings</span>
+        <span className="home-3d__hint mono">Drag to rotate · Pinch to zoom · Hover or tap</span>
 
         <div className="home-3d__cam-group" role="group" aria-label="3D camera modes">
           {[
