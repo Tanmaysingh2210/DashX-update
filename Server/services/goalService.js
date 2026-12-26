@@ -2,8 +2,6 @@ import { Types } from "mongoose";
 import UserGoal from "../models/UserGoal.js";
 import GoalEvent from "../models/GoalEvent.js";
 import GoalProgress from "../models/GoalProgress.js";
-import Activity from "../models/Activity.js";
-import CodeforcesProfile from "../models/CodeforcesProfile.js";
 import {
   GOAL_PLATFORMS,
   GOAL_STATUSES,
@@ -18,10 +16,11 @@ import {
   toDateKeyInTimezone,
 } from "../utils/goalTimezone.js";
 import { runWithTransactionIfSupported } from "../utils/mongoTransactions.js";
+import { getOwnedGoalProgressHistory } from "./goalStorageService.js";
 import {
-  getOwnedGoalProgressHistory,
-  recordVerifiedGoalEvents,
-} from "./goalStorageService.js";
+  evaluateGoalsAfterSync,
+  reconcileGoalsForUser,
+} from "./goalEvaluationService.js";
 
 const STATUS_SORT_ORDER = Object.freeze({
   active: 0,
@@ -122,82 +121,6 @@ const ACTIVITY_FIELD_BY_PLATFORM = Object.freeze({
   codeforces: "codeforcesCount",
   tryhackme: "tryhackmeCount",
 });
-
-/**
- * Hydrates initial verified GoalEvent rows for window-based Activity/contest metrics
- * when a goal starts at/before existing synced Activity dates.
- */
-const hydrateInitialEventsIfApplicable = async (user, goal) => {
-  const metricDef = getGoalMetric(goal.metric);
-  if (!metricDef) return null;
-
-  const startKey = toDateKeyInTimezone(goal.startDate, goal.timezone);
-  const endKey = toDateKeyInTimezone(goal.deadline, goal.timezone);
-
-  if (
-    metricDef.calculationMode === "activity_active_days" ||
-    metricDef.calculationMode === "activity_sum"
-  ) {
-    const field = ACTIVITY_FIELD_BY_PLATFORM[goal.platform];
-    if (!field) return null;
-
-    const activityDocs = await Activity.find({
-      userId: user._id,
-      date: { $gte: startKey, $lte: endKey },
-      [field]: { $gt: 0 },
-    })
-      .select(`date ${field}`)
-      .lean();
-
-    if (!activityDocs.length) return null;
-
-    const events = activityDocs.map((doc) => ({
-      sourceEventId: `act:${goal.platform}:${doc.date}`,
-      eventDate: doc.date,
-      contribution:
-        metricDef.calculationMode === "activity_active_days"
-          ? 1
-          : Number(doc[field] || 0),
-      metadata: {
-        source: "activity",
-        utcDate: doc.date,
-        count: Number(doc[field] || 0),
-      },
-    }));
-
-    return recordVerifiedGoalEvents(user._id, goal._id, events);
-  }
-
-  if (metricDef.calculationMode === "contest_history_count") {
-    const startSec = Math.floor(new Date(goal.startDate).getTime() / 1000);
-    const endSec = Math.floor(new Date(goal.deadline).getTime() / 1000);
-
-    if (goal.platform === "codeforces") {
-      const cfProfile = await CodeforcesProfile.findOne({ userId: user._id })
-        .select("ratingHistory")
-        .lean();
-      const contests = (cfProfile?.ratingHistory || []).filter(
-        (c) =>
-          typeof c?.ratingUpdateTimeSeconds === "number" &&
-          c.ratingUpdateTimeSeconds >= startSec &&
-          c.ratingUpdateTimeSeconds <= endSec
-      );
-      if (!contests.length) return null;
-      return recordVerifiedGoalEvents(
-        user._id,
-        goal._id,
-        contests.map((c) => ({
-          sourceEventId: `cf:contest:${c.contestId}`,
-          occurredAt: new Date(c.ratingUpdateTimeSeconds * 1000),
-          contribution: 1,
-          metadata: { contestId: c.contestId, newRating: c.newRating },
-        }))
-      );
-    }
-  }
-
-  return null;
-};
 
 const expirePastDueActiveGoalsForUser = async (userId, now = new Date()) => {
   const expiredCandidates = await UserGoal.find({
@@ -377,8 +300,12 @@ export const createGoalForUser = async (user, payload = {}) => {
     deletedAt: null,
   });
 
-  await hydrateInitialEventsIfApplicable(user, created).catch((err) => {
-    console.warn(`[Goals] initial hydration warning for ${created._id}:`, err.message);
+  await evaluateGoalsAfterSync(user._id, {
+    goalId: created._id,
+    platforms: [platform],
+    syncTimestamp: now,
+  }).catch((err) => {
+    console.warn(`[Goals] initial evaluation warning for ${created._id}:`, err.message);
   });
 
   const refreshed = await UserGoal.findOne({
@@ -660,4 +587,8 @@ export const deleteGoalForUser = async (user, goalId) => {
     goalId: goal._id,
     auditPreserved: true,
   };
+};
+
+export const reconcileUserGoals = async (user) => {
+  return reconcileGoalsForUser(user._id);
 };

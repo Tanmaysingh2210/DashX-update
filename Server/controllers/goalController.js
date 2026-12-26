@@ -6,6 +6,7 @@ import {
   listAvailableMetrics,
   listConnectedPlatformsSummary,
   listGoalsForUser,
+  reconcileUserGoals,
   updateGoalForUser,
 } from "../services/goalService.js";
 
@@ -113,6 +114,21 @@ export const deleteGoal = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       ...result,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/goals/reconcile
+ */
+export const reconcileGoals = async (req, res, next) => {
+  try {
+    const summary = await reconcileUserGoals(req.user);
+    return res.status(200).json({
+      success: true,
+      ...summary,
     });
   } catch (err) {
     return next(err);

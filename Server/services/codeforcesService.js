@@ -12,6 +12,7 @@
 
 import mongoose, { Types } from "mongoose";
 import CodeforcesProfile from "../models/CodeforcesProfile.js";
+import { evaluateGoalsAfterSync } from "./goalEvaluationService.js";
 import User from "../models/User.js";
 import Activity from "../models/Activity.js";
 
@@ -231,6 +232,7 @@ export const scanFullSubmissionHistory = async (handle) => {
   const seenIds = new Set();
   const dailyCounts = new Map();
   const solvedProblems = new Set();
+  const solvedFirstAc = new Map(); // problemKey -> { problemKey, submissionId, tsSec, occurredAt }
   let totalSubmissions = 0;
   let acceptedSubmissions = 0;
   let lastSubmissionId = null;
@@ -251,7 +253,22 @@ export const scanFullSubmissionHistory = async (handle) => {
       if (sub.verdict === "OK") {
         acceptedSubmissions++;
         const key = buildProblemKey(sub);
-        if (key) solvedProblems.add(key);
+        if (key) {
+          solvedProblems.add(key);
+          const tsSec = typeof sub.creationTimeSeconds === "number" ? sub.creationTimeSeconds : 0;
+          const prev = solvedFirstAc.get(key);
+          if (
+            !prev ||
+            (tsSec > 0 && (prev.tsSec === 0 || tsSec < prev.tsSec || (tsSec === prev.tsSec && sub.id < prev.submissionId)))
+          ) {
+            solvedFirstAc.set(key, {
+              problemKey: key,
+              submissionId: sub.id,
+              tsSec,
+              occurredAt: tsSec > 0 ? new Date(tsSec * 1000) : new Date(),
+            });
+          }
+        }
       }
 
       if (typeof sub.creationTimeSeconds === "number" && sub.creationTimeSeconds > 0) {
@@ -271,6 +288,7 @@ export const scanFullSubmissionHistory = async (handle) => {
     totalSubmissions,
     acceptedSubmissions,
     uniqueSolved: solvedProblems.size,
+    solvedProblemsList: Array.from(solvedFirstAc.values()),
     lastSubmissionId,
   };
 };
@@ -566,6 +584,15 @@ const runFullSyncInternal = async (userId, handle, preFetchedProfile = null) => 
     );
   });
 
+  await evaluateGoalsAfterSync(userId, {
+    platforms: ["codeforces"],
+    codeforcesSolvedProblems: scan.solvedProblemsList,
+    codeforcesFullScan: true,
+    syncTimestamp: new Date(),
+  }).catch((err) => {
+    console.warn(`[Goals] post-CF-full evaluation warning for ${handle}:`, err.message);
+  });
+
   console.log(
     `[CF] full sync done for ${handle}: ${scan.totalSubmissions} total, ${scan.acceptedSubmissions} accepted, ${scan.uniqueSolved} unique solved`
   );
@@ -741,5 +768,12 @@ export const runIncrementalCodeforcesSync = async (
   // Reconcile uniqueSolved after releasing the incremental lock if requested (e.g. scheduled autoSync)
   if (shouldReconcileUniqueSolved) {
     await runFullCodeforcesReconciliation(userId, handle);
+  } else {
+    await evaluateGoalsAfterSync(key, {
+      platforms: ["codeforces"],
+      syncTimestamp: new Date(),
+    }).catch((err) => {
+      console.warn(`[Goals] post-CF-incremental evaluation warning for ${handle}:`, err.message);
+    });
   }
 };

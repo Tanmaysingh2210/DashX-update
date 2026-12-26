@@ -13,6 +13,7 @@ import {
 } from "./tryhackmeService.js";
 import User from "../models/User.js";
 import Activity from "../models/Activity.js";
+import { evaluateGoalsAfterSync } from "./goalEvaluationService.js";
 
 
 //new
@@ -359,6 +360,17 @@ export const syncUserActivity = async (userId, githubUsername, leetcodeUsername,
     lastSynced: new Date(),
     $max: { longestStreak },
     $set: platformStatsUpdate,
+  });
+
+  // Automatically evaluate custom goals using newly synced Activity + platformStats
+  const syncedPlatforms = ["github"];
+  if (leetcodeUsername) syncedPlatforms.push("leetcode");
+  if (tryhackmeUsername) syncedPlatforms.push("tryhackme");
+  await evaluateGoalsAfterSync(userId, {
+    platforms: syncedPlatforms,
+    syncTimestamp: new Date(),
+  }).catch((err) => {
+    console.warn(`[Goals] post-sync evaluation warning for user ${userId}:`, err.message);
   });
 
   console.log(`[Sync] done — streak: ${currentStreak}, longest: ${longestStreak}, total: ${totalContributions}`);

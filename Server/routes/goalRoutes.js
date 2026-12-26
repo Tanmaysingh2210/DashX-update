@@ -7,6 +7,7 @@ import {
   getAvailableMetrics,
   getGoalById,
   getGoals,
+  reconcileGoals,
   updateGoal,
 } from "../controllers/goalController.js";
 
@@ -15,8 +16,9 @@ const router = express.Router();
 // All Custom Goal endpoints require an authenticated user
 router.use(verifyToken);
 
-// Must come before /:goalId so "available-metrics" is never treated as a goalId
+// Must come before /:goalId so static routes are never treated as a goalId
 router.get("/available-metrics", getAvailableMetrics);
+router.post("/reconcile", reconcileGoals);
 
 router.post("/", createGoal);
 router.get("/", getGoals);
