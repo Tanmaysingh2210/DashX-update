@@ -11,6 +11,7 @@ import publicRoutes from "./routes/pulicRoutes.js";
 import goalRoutes from "./routes/goalRoutes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { startAutoSync } from "./jobs/autoSync.js";
+import { startGoalDeadlineJob } from "./jobs/goalDeadlineJob.js";
 import cron from "node-cron";
 import { getSitemap, getRobots } from "./controllers/sitemapController.js";
 import { buildOgHtml } from "./controllers/buildOgHtml.js";
@@ -72,6 +73,8 @@ app.listen(port, () => { console.log(`Server running at port ${port}`); });
 // start background auto-sync — runs every hour
 // syncs users whose lastSynced > 24h ago
 startAutoSync();
+// start scheduled Custom Goal deadline evaluation — runs every 15 minutes (UTC)
+startGoalDeadlineJob();
 
 
 app.get("/sitemap.xml", getSitemap);

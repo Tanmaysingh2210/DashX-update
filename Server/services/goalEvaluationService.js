@@ -277,9 +277,13 @@ const extractStatsDeltaEvents = (goal, metricDef, existingEvents, context) => {
   }
 
   const syncTime = context.syncTimestamp || new Date();
-  if (syncTime.getTime() > new Date(goal.deadline).getTime()) {
+  if (!context.allowPostDeadlineFinalSync && syncTime.getTime() > new Date(goal.deadline).getTime()) {
     return { newEvents: [], staleSourceIds: [] };
   }
+  const effectiveTime =
+    syncTime.getTime() > new Date(goal.deadline).getTime()
+      ? new Date(goal.deadline)
+      : syncTime;
 
   const currentStat = extractPlatformStatValue(context.user, metricDef.key);
   if (typeof currentStat !== "number") {
@@ -296,7 +300,7 @@ const extractStatsDeltaEvents = (goal, metricDef, existingEvents, context) => {
       newEvents: [
         {
           sourceEventId: `stat:${goal.metric}:to:${netIncrease}`,
-          occurredAt: syncTime,
+          occurredAt: effectiveTime,
           contribution: netIncrease - recordedSum,
           metadata: {
             source: "platformStats",
@@ -313,9 +317,13 @@ const extractStatsDeltaEvents = (goal, metricDef, existingEvents, context) => {
 
 const extractStatsThresholdEvents = (goal, metricDef, existingEvents, context) => {
   const syncTime = context.syncTimestamp || new Date();
-  if (syncTime.getTime() > new Date(goal.deadline).getTime()) {
+  if (!context.allowPostDeadlineFinalSync && syncTime.getTime() > new Date(goal.deadline).getTime()) {
     return { newEvents: [], staleSourceIds: [] };
   }
+  const effectiveTime =
+    syncTime.getTime() > new Date(goal.deadline).getTime()
+      ? new Date(goal.deadline)
+      : syncTime;
 
   const currentVal = extractPlatformStatValue(context.user, metricDef.key);
   if (typeof currentVal !== "number" || currentVal <= 0) {
@@ -329,7 +337,7 @@ const extractStatsThresholdEvents = (goal, metricDef, existingEvents, context) =
       newEvents: [
         {
           sourceEventId: `threshold:${goal.metric}:to:${currentVal}`,
-          occurredAt: syncTime,
+          occurredAt: effectiveTime,
           contribution: currentVal - recordedSum,
           metadata: { source: "rating", value: currentVal },
         },
@@ -423,6 +431,8 @@ const evaluateUserGoalsInternal = async (
     platforms = null,
     goalId = null,
     reconcile = false,
+    allowPostDeadlineFinalSync = false,
+    finalSyncSucceededByPlatform = null,
     codeforcesSolvedProblems = null,
     codeforcesFullScan = false,
     syncTimestamp = new Date(),
@@ -515,6 +525,7 @@ const evaluateUserGoalsInternal = async (
     codeforcesSolvedProblems,
     codeforcesFullScan,
     reconcile,
+    allowPostDeadlineFinalSync,
     syncTimestamp,
   };
 
@@ -536,8 +547,16 @@ const evaluateUserGoalsInternal = async (
     );
     const cacheMismatch = Number(goal.currentProgress || 0) !== existingSum;
     const isPastDeadline = new Date(goal.deadline).getTime() < syncTimestamp.getTime();
+    const canFailOnPlatform =
+      finalSyncSucceededByPlatform === null
+        ? false
+        : Boolean(finalSyncSucceededByPlatform[goal.platform]);
     const needsFailTransition =
-      isPastDeadline && existingSum < Number(goal.targetValue || 0) && staleSourceIds.length === 0 && trulyNewEvents.length === 0;
+      isPastDeadline &&
+      canFailOnPlatform &&
+      existingSum < Number(goal.targetValue || 0) &&
+      staleSourceIds.length === 0 &&
+      trulyNewEvents.length === 0;
 
     // Avoid unnecessary DB writes when nothing changed and cache matches verified events
     if (
@@ -564,7 +583,12 @@ const evaluateUserGoalsInternal = async (
 
     if (trulyNewEvents.length > 0) {
       const updated = await recordVerifiedGoalEvents(userObjId, goal._id, trulyNewEvents);
-      if (isPastDeadline && updated.status === "active" && updated.currentProgress < goal.targetValue) {
+      if (
+        isPastDeadline &&
+        canFailOnPlatform &&
+        updated.status === "active" &&
+        updated.currentProgress < goal.targetValue
+      ) {
         await UserGoal.updateMany(
           { _id: goal._id, userId: userObjId, status: "active", deletedAt: null },
           { $set: { status: "failed" } }
@@ -573,7 +597,7 @@ const evaluateUserGoalsInternal = async (
       updatedGoals++;
     } else if (cacheMismatch || staleSourceIds.length > 0) {
       const rebuilt = await rebuildGoalProgressFromEvents(userObjId, goal._id);
-      if (isPastDeadline && rebuilt.currentProgress < goal.targetValue) {
+      if (isPastDeadline && canFailOnPlatform && rebuilt.currentProgress < goal.targetValue) {
         await UserGoal.updateMany(
           { _id: goal._id, userId: userObjId, status: "active", deletedAt: null },
           { $set: { status: "failed" } }

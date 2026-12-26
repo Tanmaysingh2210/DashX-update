@@ -280,6 +280,8 @@ describe("Custom Goals Backend APIs (/api/goals)", () => {
       codeforcesHandle: null, // deliberately disconnected for User A
       tryhackmeUsername: "tanmay-thm",
       tryhackmeUserId: "tanmay-thm",
+      lastSynced: new Date(),
+      syncStatus: "done",
       platformStats: {
         github: { publicRepos: 12 },
         leetcode: { totalSolved: 150, easy: 60, medium: 70, hard: 20, rating: 1550 },

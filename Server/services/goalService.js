@@ -122,18 +122,38 @@ const ACTIVITY_FIELD_BY_PLATFORM = Object.freeze({
   tryhackme: "tryhackmeCount",
 });
 
-const expirePastDueActiveGoalsForUser = async (userId, now = new Date()) => {
+const hasConfirmedPostDeadlineSync = (user, goal) => {
+  const deadlineMs = new Date(goal.deadline).getTime();
+  if (goal.platform === "codeforces") {
+    return Boolean(
+      user?.codeforcesLastSyncedAt &&
+        user?.codeforcesSyncStatus === "done" &&
+        new Date(user.codeforcesLastSyncedAt).getTime() >= deadlineMs
+    );
+  }
+  return Boolean(
+    user?.lastSynced &&
+      user?.syncStatus !== "failed" &&
+      new Date(user.lastSynced).getTime() >= deadlineMs
+  );
+};
+
+const expirePastDueActiveGoalsForUser = async (user, now = new Date()) => {
   const expiredCandidates = await UserGoal.find({
-    userId,
+    userId: user._id,
     deletedAt: null,
     status: "active",
     deadline: { $lt: now },
   })
-    .select("_id currentProgress targetValue")
+    .select("_id platform deadline currentProgress targetValue")
     .lean();
 
   const toFailIds = expiredCandidates
-    .filter((g) => Number(g.currentProgress || 0) < Number(g.targetValue || 0))
+    .filter(
+      (g) =>
+        Number(g.currentProgress || 0) < Number(g.targetValue || 0) &&
+        hasConfirmedPostDeadlineSync(user, g)
+    )
     .map((g) => g._id);
 
   if (toFailIds.length > 0) {
@@ -338,7 +358,7 @@ export const listGoalsForUser = async (user, filters = {}) => {
   }
 
   const now = new Date();
-  await expirePastDueActiveGoalsForUser(user._id, now);
+  await expirePastDueActiveGoalsForUser(user, now);
 
   const visible = await UserGoal.find(filterQuery).sort({ createdAt: -1 }).lean();
 
@@ -355,7 +375,7 @@ export const listGoalsForUser = async (user, filters = {}) => {
 export const getGoalDetailsForUser = async (user, goalId) => {
   const goalObjId = assertValidObjectId(goalId);
   const now = new Date();
-  await expirePastDueActiveGoalsForUser(user._id, now);
+  await expirePastDueActiveGoalsForUser(user, now);
 
   const goal = await UserGoal.findOne({
     _id: goalObjId,

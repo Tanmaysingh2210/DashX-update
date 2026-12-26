@@ -57,6 +57,19 @@ export const rebuildGoalProgressFromEvents = async (
     throw err;
   }
 
+  // Terminal goals (completed, failed, cancelled) keep their final progress and records immutable
+  if (goal.status !== "active") {
+    return {
+      goalId: goal._id,
+      currentProgress: Number(goal.currentProgress || 0),
+      targetValue: goal.targetValue,
+      percentage: computePercentage(Number(goal.currentProgress || 0), goal.targetValue),
+      status: goal.status,
+      snapshotDate: snapshotDate || toDateKeyInTimezone(new Date(), goal.timezone || "UTC"),
+      immutable: true,
+    };
+  }
+
   const events = await GoalEvent.find({ userId: userObjId, goalId: goalObjId })
     .select("contribution eventDate")
     .session(session)
@@ -123,6 +136,19 @@ export const recordVerifiedGoalEvents = async (userId, goalId, rawEvents = []) =
       const err = new Error("Goal not found for user.");
       err.statusCode = 404;
       throw err;
+    }
+
+    if (goal.status !== "active") {
+      return {
+        insertedCount: 0,
+        duplicateSkippedCount: 0,
+        goalId: goal._id,
+        currentProgress: Number(goal.currentProgress || 0),
+        targetValue: goal.targetValue,
+        percentage: computePercentage(Number(goal.currentProgress || 0), goal.targetValue),
+        status: goal.status,
+        immutable: true,
+      };
     }
 
     const dedupedBySourceId = new Map();
