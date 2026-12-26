@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { cancelGoal, deleteGoal, fetchGoals } from "../api/goals";
-import GoalCreateModal from "../components/GoalCreateModal";
-import Loader from "../components/Loader";
-import ErrorToast from "../components/ErrorToast";
+import { Link } from "react-router-dom";
 import {
-  GitHubIcon,
-  LeetCodeIcon,
-  TargetIcon,
-  TryHackMeIcon,
-} from "../components/Icons";
-import { CodeforcesIcon } from "../components/CodeforcesIcon";
+  cancelGoal,
+  deleteGoal,
+  fetchAvailableGoalMetrics,
+  fetchGoals,
+} from "../api/goals";
+import GoalCreateModal from "../components/GoalCreateModal";
+import GoalDetailsModal from "../components/GoalDetailsModal";
+import ErrorToast from "../components/ErrorToast";
+import { TargetIcon } from "../components/Icons";
+import {
+  formatGoalDateKey,
+  getPlatformMeta,
+  isApproachingDeadline,
+} from "../utils/goalHelpers";
 import "./Goals.css";
 
 const STATUS_FILTERS = [
@@ -20,25 +25,27 @@ const STATUS_FILTERS = [
   { key: "cancelled", label: "Cancelled" },
 ];
 
-const PLATFORM_INFO = {
-  github: { name: "GitHub", accent: "secondary", Icon: GitHubIcon },
-  leetcode: { name: "LeetCode", accent: "tertiary", Icon: LeetCodeIcon },
-  codeforces: { name: "Codeforces", accent: "primary", Icon: CodeforcesIcon },
-  tryhackme: { name: "TryHackMe", accent: "danger", Icon: TryHackMeIcon },
-};
+const SECTION_META = [
+  { status: "active", heading: "Active Goals", emptyHint: "No active goals right now." },
+  { status: "completed", heading: "Completed Goals", emptyHint: "No completed goals yet." },
+  { status: "failed", heading: "Failed Goals", emptyHint: "No failed goals." },
+  { status: "cancelled", heading: "Cancelled Goals", emptyHint: "No cancelled goals." },
+];
 
 const Goals = () => {
   const [goals, setGoals] = useState([]);
+  const [verifiableCount, setVerifiableCount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
 
   const [statusFilter, setStatusFilter] = useState("");
   const [platformFilter, setPlatformFilter] = useState("");
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [selectedGoalId, setSelectedGoalId] = useState(null);
   const [busyGoalId, setBusyGoalId] = useState(null);
 
-  const loadGoals = useCallback(async () => {
+  const refreshGoals = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -56,13 +63,18 @@ const Goals = () => {
 
   useEffect(() => {
     let active = true;
-    fetchGoals({
-      status: statusFilter,
-      platform: platformFilter,
-    })
-      .then((list) => {
+    Promise.all([
+      fetchGoals({ status: statusFilter, platform: platformFilter }),
+      fetchAvailableGoalMetrics().catch(() => null),
+    ])
+      .then(([list, catalogue]) => {
         if (!active) return;
         setGoals(list);
+        if (catalogue?.connectedPlatforms) {
+          setVerifiableCount(
+            catalogue.connectedPlatforms.filter((p) => p.verifiable).length
+          );
+        }
         setError(null);
       })
       .catch((err) => {
@@ -72,20 +84,36 @@ const Goals = () => {
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
     };
   }, [statusFilter, platformFilter]);
 
-  const availablePlatformsInList = useMemo(() => {
-    return Array.from(new Set(goals.map((g) => g.platform)));
-  }, [goals]);
+  const availablePlatformsInList = useMemo(
+    () => Array.from(new Set(goals.map((g) => g.platform))),
+    [goals]
+  );
+
+  const sections = useMemo(() => {
+    const visibleSections = statusFilter
+      ? SECTION_META.filter((s) => s.status === statusFilter)
+      : SECTION_META;
+
+    return visibleSections
+      .map((sec) => ({
+        ...sec,
+        items: goals.filter((g) => g.status === sec.status),
+      }))
+      .filter((sec) => (statusFilter ? true : sec.items.length > 0));
+  }, [goals, statusFilter]);
 
   const handleGoalCreated = (createdGoal) => {
+    const pName = getPlatformMeta(createdGoal.platform).name;
     setSuccessMsg(
-      `Goal "${createdGoal.title}" created. DashX will automatically track verified ${PLATFORM_INFO[createdGoal.platform]?.name || createdGoal.platform} progress.`
+      `Goal "${createdGoal.title}" created. DashX is now verifying ${pName} progress automatically.`
     );
-    loadGoals();
+    refreshGoals();
   };
 
   const handleCancelGoal = async (goalId) => {
@@ -93,8 +121,8 @@ const Goals = () => {
     setError(null);
     try {
       await cancelGoal(goalId);
-      setSuccessMsg("Goal cancelled.");
-      await loadGoals();
+      setSuccessMsg("Goal cancelled. Historical progress and verified records were preserved.");
+      await refreshGoals();
     } catch (err) {
       setError(err.response?.data?.message || "Could not cancel goal.");
     } finally {
@@ -111,7 +139,7 @@ const Goals = () => {
     try {
       await deleteGoal(goalId);
       setSuccessMsg("Goal removed. Historical activity records were preserved.");
-      await loadGoals();
+      await refreshGoals();
     } catch (err) {
       setError(err.response?.data?.message || "Could not delete goal.");
     } finally {
@@ -119,20 +147,22 @@ const Goals = () => {
     }
   };
 
+  const noConnectedPlatforms = verifiableCount === 0;
+
   return (
     <div className="page goals-page fade-in">
       <div className="goals-page__header">
         <div>
           <h1 className="headline-lg">Custom goals</h1>
           <p className="body-md">
-            Set measurable coding targets backed automatically by your connected platforms.
+            Measurable engineering milestones verified automatically from your connected platforms.
           </p>
         </div>
 
         <button
           type="button"
           className="btn btn--primary"
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => setIsCreateOpen(true)}
         >
           <TargetIcon width={16} height={16} /> New goal
         </button>
@@ -195,7 +225,7 @@ const Goals = () => {
                   setPlatformFilter(plat);
                 }}
               >
-                {PLATFORM_INFO[plat]?.name || plat}
+                {getPlatformMeta(plat).name}
               </button>
             ))}
           </div>
@@ -203,107 +233,191 @@ const Goals = () => {
       </div>
 
       {loading ? (
-        <Loader label="Loading your goals..." />
+        <div className="goals-grid" role="status" aria-label="Loading goals">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="card goal-card-skeleton">
+              <div className="skeleton-line skeleton-line--sm" />
+              <div className="skeleton-line skeleton-line--lg" />
+              <div className="skeleton-block" style={{ height: 56 }} />
+            </div>
+          ))}
+        </div>
+      ) : error && goals.length === 0 ? (
+        <div className="card goals-empty">
+          <p className="title-lg">Couldn&apos;t load your goals</p>
+          <p className="body-md">{error}</p>
+          <button type="button" className="btn btn--secondary" onClick={refreshGoals}>
+            Retry
+          </button>
+        </div>
+      ) : noConnectedPlatforms && goals.length === 0 ? (
+        <div className="card goals-empty">
+          <span className="goal-icon-badge goal-icon-badge--primary">
+            <TargetIcon />
+          </span>
+          <h2 className="headline-md">Connect a platform first</h2>
+          <p className="body-md goals-empty__copy">
+            Custom goals verify progress directly from your synced developer accounts. Connect
+            GitHub, LeetCode, or Codeforces in Settings before creating a goal.
+          </p>
+          <Link to="/settings" className="btn btn--primary">
+            Go to Settings
+          </Link>
+        </div>
       ) : goals.length === 0 ? (
         <div className="card goals-empty">
           <span className="goal-icon-badge goal-icon-badge--primary">
             <TargetIcon />
           </span>
-          <h2 className="headline-md">No goals found</h2>
-          <p className="body-md">
-            Create your first verified goal to track problems solved, active coding days, or rating milestones.
+          <h2 className="headline-md">
+            {statusFilter || platformFilter ? "No matching goals" : "Turn consistency into measurable targets"}
+          </h2>
+          <p className="body-md goals-empty__copy">
+            {statusFilter || platformFilter
+              ? "Try clearing your filters or create a new goal."
+              : "Custom goals automatically track your verified coding activity across connected platforms—no manual check-ins required."}
           </p>
+          {!statusFilter && !platformFilter && (
+            <div className="goals-empty__examples">
+              <span className="pill goal-pill--muted">Solve 30 unique LeetCode problems</span>
+              <span className="pill goal-pill--muted">Be active on GitHub for 20 days</span>
+              <span className="pill goal-pill--muted">Solve 15 unique Codeforces problems</span>
+            </div>
+          )}
           <button
             type="button"
             className="btn btn--primary"
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => setIsCreateOpen(true)}
           >
-            Create a goal
+            Create goal
           </button>
         </div>
       ) : (
-        <div className="goals-grid">
-          {goals.map((goal) => {
-            const pInfo = PLATFORM_INFO[goal.platform] || {
-              name: goal.platform,
-              accent: "primary",
-              Icon: TargetIcon,
-            };
-            const Icon = pInfo.Icon;
-            const isBusy = busyGoalId === goal._id;
+        <div className="goals-sections">
+          {sections.map((section) => (
+            <section key={section.status} className="goals-section">
+              <div className="goals-section__header">
+                <h2 className="headline-md">{section.heading}</h2>
+                <span className="pill goal-pill--muted">{section.items.length}</span>
+              </div>
 
-            return (
-              <article key={goal._id} className="card goal-card">
-                <div className="goal-card__top">
-                  <div className="goal-card__platform">
-                    <span className={`goal-icon-badge goal-icon-badge--${pInfo.accent}`}>
-                      <Icon />
-                    </span>
-                    <div>
-                      <span className="label-md">{pInfo.name}</span>
-                      <p className="body-md goal-card__metric">{goal.metricDisplayName}</p>
-                    </div>
-                  </div>
-                  <span className={`pill goal-status-pill goal-status-pill--${goal.status}`}>
-                    {goal.status}
-                  </span>
+              {section.items.length === 0 ? (
+                <p className="body-md">{section.emptyHint}</p>
+              ) : (
+                <div className="goals-grid">
+                  {section.items.map((goal) => {
+                    const pInfo = getPlatformMeta(goal.platform);
+                    const Icon = pInfo.Icon;
+                    const isBusy = busyGoalId === goal._id;
+                    const dueSoon = isApproachingDeadline(goal);
+
+                    return (
+                      <article
+                        key={goal._id}
+                        className={`card card--interactive goal-card ${dueSoon ? "goal-card--due-soon" : ""}`}
+                      >
+                        <div className="goal-card__top">
+                          <div className="goal-card__platform">
+                            <span className={`goal-icon-badge goal-icon-badge--${pInfo.accent}`}>
+                              <Icon />
+                            </span>
+                            <div>
+                              <span className="label-md">{pInfo.name}</span>
+                              <p className="body-md goal-card__metric">{goal.metricDisplayName}</p>
+                            </div>
+                          </div>
+                          <div className="goal-card__pills">
+                            {dueSoon && (
+                              <span className="pill goal-due-pill">
+                                Due in {goal.deadlineInfo?.daysRemaining}d
+                              </span>
+                            )}
+                            <span className={`pill goal-status-pill goal-status-pill--${goal.status}`}>
+                              {goal.status}
+                            </span>
+                          </div>
+                        </div>
+
+                        <h3 className="title-lg goal-card__title">{goal.title}</h3>
+
+                        <div className="goal-card__progress">
+                          <div className="goal-card__progress-row">
+                            <span className="mono">
+                              {goal.currentProgress} / {goal.targetValue} {goal.unit}
+                            </span>
+                            <span className="title-lg">{goal.percentage}% progress</span>
+                          </div>
+                          <div className="goal-progress__track" aria-hidden="true">
+                            <div
+                              className={`goal-progress__fill goal-progress__fill--${pInfo.accent}`}
+                              style={{ width: `${goal.percentage}%` }}
+                            />
+                          </div>
+                          <div className="goal-card__progress-meta body-md">
+                            <span>
+                              {goal.remainingTarget} {goal.unit} remaining
+                            </span>
+                            <span>
+                              Deadline: {formatGoalDateKey(goal.deadlineInfo?.deadlineDateKey)}
+                              {goal.status === "active" && !goal.deadlineInfo?.isExpired
+                                ? ` · ${goal.deadlineInfo?.daysRemaining ?? 0}d left`
+                                : ""}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="goal-card__actions">
+                          <button
+                            type="button"
+                            className="btn btn--secondary goal-card__details-btn"
+                            onClick={() => setSelectedGoalId(goal._id)}
+                          >
+                            View details
+                          </button>
+                          <div className="goal-card__action-right">
+                            {goal.status === "active" && (
+                              <button
+                                type="button"
+                                className="btn btn--secondary"
+                                disabled={isBusy}
+                                onClick={() => handleCancelGoal(goal._id)}
+                              >
+                                Cancel
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn--ghost"
+                              disabled={isBusy}
+                              onClick={() => handleDeleteGoal(goal._id)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
-
-                <h3 className="title-lg goal-card__title">{goal.title}</h3>
-
-                <div className="goal-card__progress">
-                  <div className="goal-card__progress-row">
-                    <span className="mono">
-                      {goal.currentProgress} / {goal.targetValue} {goal.unit}
-                    </span>
-                    <span className="title-lg">{goal.percentage}%</span>
-                  </div>
-                  <div className="goal-progress__track" aria-hidden="true">
-                    <div
-                      className={`goal-progress__fill goal-progress__fill--${pInfo.accent}`}
-                      style={{ width: `${goal.percentage}%` }}
-                    />
-                  </div>
-                  <div className="goal-card__progress-meta body-md">
-                    <span>{goal.remainingTarget} {goal.unit} remaining</span>
-                    <span>
-                      {goal.deadlineInfo?.isExpired
-                        ? `Ended ${goal.deadlineInfo.deadlineDateKey}`
-                        : `${goal.deadlineInfo?.daysRemaining ?? 0}d left (${goal.deadlineInfo?.deadlineDateKey})`}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="goal-card__actions">
-                  {goal.status === "active" && (
-                    <button
-                      type="button"
-                      className="btn btn--secondary"
-                      disabled={isBusy}
-                      onClick={() => handleCancelGoal(goal._id)}
-                    >
-                      Cancel goal
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn--ghost"
-                    disabled={isBusy}
-                    onClick={() => handleDeleteGoal(goal._id)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+              )}
+            </section>
+          ))}
         </div>
       )}
 
       <GoalCreateModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
         onCreated={handleGoalCreated}
+      />
+
+      <GoalDetailsModal
+        goalId={selectedGoalId}
+        onClose={() => setSelectedGoalId(null)}
+        onUpdated={(msg) => {
+          if (msg) setSuccessMsg(msg);
+          refreshGoals();
+        }}
       />
     </div>
   );

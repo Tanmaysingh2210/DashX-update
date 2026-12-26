@@ -72,6 +72,7 @@ const chainable = (resolver) => {
     select() { return c; },
     session() { return c; },
     sort(spec) { c._sort = spec; return c; },
+    limit(n) { c._limit = n; return c; },
     lean() { c._lean = true; return c; },
     then(resolve, reject) {
       try {
@@ -83,7 +84,12 @@ const chainable = (resolver) => {
             );
           } else if (c._sort.date) {
             out = [...out].sort((a, b) => (a.date > b.date ? c._sort.date : a.date < b.date ? -c._sort.date : 0));
+          } else if (c._sort.eventDate) {
+            out = [...out].sort((a, b) => (a.eventDate > b.eventDate ? c._sort.eventDate : a.eventDate < b.eventDate ? -c._sort.eventDate : 0));
           }
+        }
+        if (Array.isArray(out) && c._limit) {
+          out = out.slice(0, c._limit);
         }
         return Promise.resolve(out).then(resolve, reject);
       } catch (err) {
@@ -628,5 +634,70 @@ describe("Custom Goals Backend APIs (/api/goals)", () => {
     const afterDelGet = await requestJson("GET", `/api/goals/${gActive._id}`, { cookie: cookieA });
     assert.equal(afterDelGet.status, 404);
     assert.ok(gCancelled && gCompleted && gExpiredToFail);
+  });
+
+  it("keeps GET /api/goals compact (no GoalEvent queries) and loads details/recentEvents only on GET /api/goals/:goalId", async () => {
+    const goal = await UserGoal.create({
+      userId: userAId,
+      title: "Solve 30 LeetCode problems",
+      platform: "leetcode",
+      metric: "leetcode_unique_solved_delta",
+      targetValue: 30,
+      startDate: new Date("2026-12-01T00:00:00.000Z"),
+      deadline: new Date(Date.now() + 20 * 86400000),
+      timezone: "UTC",
+      status: "active",
+      currentProgress: 18,
+    });
+
+    progressStore.set(`${goal._id}:2026-12-25`, {
+      userId: userAId,
+      goalId: goal._id,
+      date: "2026-12-25",
+      progressValue: 14,
+      targetValue: 30,
+      percentage: 46.67,
+    });
+    progressStore.set(`${goal._id}:2026-12-26`, {
+      userId: userAId,
+      goalId: goal._id,
+      date: "2026-12-26",
+      progressValue: 18,
+      targetValue: 30,
+      percentage: 60,
+    });
+    eventsStore.set(`${goal._id}:stat:leetcode_unique_solved_delta:to:18`, {
+      userId: userAId,
+      goalId: goal._id,
+      platform: "leetcode",
+      metric: "leetcode_unique_solved_delta",
+      sourceEventId: "stat:leetcode_unique_solved_delta:to:18",
+      eventDate: "2026-12-26",
+      contribution: 4,
+      metadata: { source: "platformStats", total: 168 },
+    });
+
+    let eventFindCalls = 0;
+    const prevEventFind = GoalEvent.find;
+    GoalEvent.find = (filter) => {
+      eventFindCalls++;
+      return prevEventFind(filter);
+    };
+
+    try {
+      const listRes = await requestJson("GET", "/api/goals?status=active", { cookie: cookieA });
+      assert.equal(listRes.status, 200);
+      assert.equal(eventFindCalls, 0); // list never queries historical GoalEvent rows
+      assert.equal(listRes.data.goals[0].recentChange, 4);
+
+      const detailRes = await requestJson("GET", `/api/goals/${goal._id}`, { cookie: cookieA });
+      assert.equal(detailRes.status, 200);
+      assert.equal(eventFindCalls, 1); // details endpoint fetches bounded recent verified events
+      assert.equal(detailRes.data.progressHistory.length, 2);
+      assert.equal(detailRes.data.recentEvents.length, 1);
+      assert.ok(detailRes.data.goal.countingRule && detailRes.data.goal.metricDescription);
+    } finally {
+      GoalEvent.find = prevEventFind;
+    }
   });
 });

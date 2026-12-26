@@ -50,6 +50,24 @@
   color: var(--color-primary);
 }
 
+.goals-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8, 32px);
+}
+
+.goals-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.goals-section__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .goals-empty {
   display: flex;
   flex-direction: column;
@@ -59,16 +77,33 @@
   padding: var(--space-10) var(--space-6);
 }
 
+.goals-empty__copy {
+  max-width: 540px;
+}
+
+.goals-empty__examples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0;
+}
+
 .goals-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: var(--space-6);
 }
 
-.goal-card {
+.goal-card,
+.goal-card-skeleton {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.goal-card--due-soon {
+  border-color: rgba(255, 184, 103, 0.35);
 }
 
 .goal-card__top {
@@ -82,6 +117,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+
+.goal-card__pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .goal-card__metric {
@@ -146,10 +189,25 @@
 .goal-card__actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--border-subtle);
+}
+
+.goal-card__action-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.goal-card__details-btn {
+  padding: 8px 14px;
+}
+
+.goal-due-pill {
+  background-color: rgba(255, 184, 103, 0.14);
+  color: var(--color-tertiary);
 }
 
 .goal-status-pill {

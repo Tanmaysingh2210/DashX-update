@@ -64,7 +64,7 @@ const buildDeadlineInfo = (goal, now = new Date()) => {
   };
 };
 
-export const formatGoalResponse = (goal, now = new Date()) => {
+export const formatGoalResponse = (goal, now = new Date(), extra = {}) => {
   const plain = typeof goal.toObject === "function" ? goal.toObject() : goal;
   const currentProgress = Number(plain.currentProgress || 0);
   const targetValue = Number(plain.targetValue || 1);
@@ -78,6 +78,12 @@ export const formatGoalResponse = (goal, now = new Date()) => {
     metric: plain.metric,
     unit: metricDef?.unit ?? null,
     metricDisplayName: metricDef?.displayName ?? plain.metric,
+    ...(extra.includeMetricMeta && {
+      metricDescription: metricDef?.description ?? null,
+      countingRule: metricDef?.countingRule ?? null,
+      limitations: metricDef?.limitations ?? null,
+    }),
+    ...(extra.recentChange !== undefined && { recentChange: extra.recentChange }),
     targetValue,
     currentProgress,
     remainingTarget: Math.max(0, targetValue - currentProgress),
@@ -369,7 +375,44 @@ export const listGoalsForUser = async (user, filters = {}) => {
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 
-  return visible.map((g) => formatGoalResponse(g, now));
+  // Compute compact recent progress deltas for active goals using GoalProgress snapshots only
+  const recentChangeByGoalId = new Map();
+  const activeGoalIds = visible.filter((g) => g.status === "active").map((g) => g._id);
+  if (activeGoalIds.length > 0) {
+    const snapshots = await GoalProgress.find({
+      userId: user._id,
+      goalId: { $in: activeGoalIds },
+    })
+      .select("goalId date progressValue")
+      .sort({ date: -1 })
+      .lean();
+
+    const grouped = new Map();
+    for (const snap of snapshots) {
+      const gid = String(snap.goalId);
+      if (!grouped.has(gid)) grouped.set(gid, []);
+      const arr = grouped.get(gid);
+      if (arr.length < 2) arr.push(snap);
+    }
+
+    for (const [gid, arr] of grouped.entries()) {
+      const sortedDesc = [...arr].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      if (sortedDesc.length >= 2) {
+        recentChangeByGoalId.set(
+          gid,
+          Math.max(0, Number(sortedDesc[0].progressValue || 0) - Number(sortedDesc[1].progressValue || 0))
+        );
+      } else if (sortedDesc.length === 1) {
+        recentChangeByGoalId.set(gid, Number(sortedDesc[0].progressValue || 0));
+      }
+    }
+  }
+
+  return visible.map((g) =>
+    formatGoalResponse(g, now, {
+      recentChange: recentChangeByGoalId.get(String(g._id)) ?? 0,
+    })
+  );
 };
 
 export const getGoalDetailsForUser = async (user, goalId) => {
@@ -387,12 +430,17 @@ export const getGoalDetailsForUser = async (user, goalId) => {
     throw createHttpError(404, "Goal not found.");
   }
 
-  const [progressHistory, eventsCount] = await Promise.all([
+  const [progressHistory, eventsCount, recentEvents] = await Promise.all([
     getOwnedGoalProgressHistory(user._id, goalObjId),
     GoalEvent.countDocuments({ userId: user._id, goalId: goalObjId }),
+    GoalEvent.find({ userId: user._id, goalId: goalObjId })
+      .select("eventDate contribution sourceEventId metadata createdAt")
+      .sort({ eventDate: -1, createdAt: -1 })
+      .limit(10)
+      .lean(),
   ]);
 
-  const formatted = formatGoalResponse(goal, now);
+  const formatted = formatGoalResponse(goal, now, { includeMetricMeta: true });
 
   return {
     goal: formatted,
@@ -407,6 +455,7 @@ export const getGoalDetailsForUser = async (user, goalId) => {
     },
     deadlineInfo: formatted.deadlineInfo,
     progressHistory,
+    recentEvents,
   };
 };
 

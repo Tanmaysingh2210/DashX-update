@@ -1,0 +1,208 @@
+.goal-details-modal {
+  width: 100%;
+  max-width: 680px;
+  max-height: min(92vh, 840px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  background-color: var(--color-surface);
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-float);
+  padding: var(--space-6);
+  overflow: hidden;
+}
+
+.goal-details-modal:focus {
+  outline: none;
+}
+
+.goal-details__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.goal-details__head-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.goal-details__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-y: auto;
+  padding-right: 4px;
+  flex: 1;
+}
+
+.goal-details__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface-lowest);
+}
+
+.goal-details__stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+.goal-stat-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.goal-stat-chip .mono {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-on-surface);
+}
+
+.goal-outcome-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body-md);
+}
+
+.goal-outcome-banner--completed {
+  border: 1px solid rgba(123, 219, 128, 0.35);
+  background-color: rgba(123, 219, 128, 0.1);
+  color: var(--color-secondary);
+}
+
+.goal-outcome-banner--failed {
+  border: 1px solid rgba(255, 180, 171, 0.35);
+  background-color: rgba(255, 180, 171, 0.08);
+  color: var(--color-error);
+}
+
+.goal-outcome-banner--cancelled {
+  border: 1px solid var(--border-subtle);
+  background-color: var(--fill-ghost);
+  color: var(--color-on-surface-variant);
+}
+
+.goal-details__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.goal-details__muted {
+  color: var(--color-outline);
+}
+
+.goal-chart-wrap {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface-lowest);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.goal-chart-caption {
+  font-size: var(--fs-label-md);
+}
+
+.goal-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.goal-chart-label {
+  fill: var(--color-outline);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.goal-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.goal-history-item {
+  display: grid;
+  grid-template-columns: 76px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface-low);
+}
+
+.goal-details__footer-right,
+.goal-details__retry-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ── Skeletons ── */
+
+.goal-details__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+}
+
+.skeleton-line,
+.skeleton-block {
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-high);
+  animation: fadeIn 0.8s ease-in-out infinite alternate;
+}
+
+.skeleton-line--lg {
+  height: 24px;
+  width: 55%;
+}
+
+.skeleton-line--sm {
+  height: 14px;
+  width: 35%;
+}
+
+.skeleton-block {
+  height: 96px;
+  width: 100%;
+}
+
+.skeleton-block--chart {
+  height: 180px;
+}
+
+@media (max-width: 640px) {
+  .goal-details-modal {
+    max-width: 100%;
+    max-height: 94vh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding: var(--space-4);
+  }
+
+  .goal-details__stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .goal-history-item {
+    grid-template-columns: 64px 1fr auto;
+    font-size: 12px;
+  }
+}

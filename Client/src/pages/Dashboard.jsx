@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useActivity } from "../context/ActivityContext";
 import Heatmap from "../components/Heatmap";
@@ -18,6 +17,8 @@ import {
   TargetIcon,
 } from "../components/Icons";
 import GoalCreateModal from "../components/GoalCreateModal";
+import GoalDetailsModal from "../components/GoalDetailsModal";
+import MyGoalsWidget from "../components/MyGoalsWidget";
 import "./Dashboard.css";
 import { ShareIcon } from "../assets/Icons";
 import ConnectPlatformsBanner from "../components/ConnectPlatformsBanner";
@@ -68,9 +69,10 @@ const SYNC_STEPS = [
 ];
 
 const Dashboard = () => {
-  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [selectedGoalId, setSelectedGoalId] = useState(null);
+  const [goalsRefreshKey, setGoalsRefreshKey] = useState(0);
   const { user, refreshUser } = useAuth();
   const { days, stats, platformStats, loading, syncing, error, clearError, loadAll, sync } = useActivity();
   const [cfRatingHistory, setCfRatingHistory] = useState([]);
@@ -331,6 +333,7 @@ const Dashboard = () => {
 
   const handleSync = async () => {
     await sync();
+    setGoalsRefreshKey((k) => k + 1);
   };
 
   return (
@@ -540,6 +543,12 @@ const Dashboard = () => {
             />
           </div>
 
+          <MyGoalsWidget
+            onCreateGoal={() => setGoalModalOpen(true)}
+            onSelectGoal={(gid) => setSelectedGoalId(gid)}
+            refreshKey={goalsRefreshKey}
+          />
+
           <div className="card dashboard__heatmap-card fade-up" style={{ animationDelay: "240ms" }}>
             <div className="dashboard__heatmap-header">
               <h2 className="title-lg">Unified activity heatmap</h2>
@@ -673,7 +682,13 @@ const Dashboard = () => {
       <GoalCreateModal
         isOpen={goalModalOpen}
         onClose={() => setGoalModalOpen(false)}
-        onCreated={() => navigate("/goals")}
+        onCreated={() => setGoalsRefreshKey((k) => k + 1)}
+      />
+
+      <GoalDetailsModal
+        goalId={selectedGoalId}
+        onClose={() => setSelectedGoalId(null)}
+        onUpdated={() => setGoalsRefreshKey((k) => k + 1)}
       />
     </div>
   );
