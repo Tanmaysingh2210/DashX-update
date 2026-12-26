@@ -11,6 +11,7 @@ import {
   rebuildGoalProgressFromEvents,
   recordVerifiedGoalEvents,
 } from "./goalStorageService.js";
+import { emitGoalNotification } from "./goalNotificationService.js";
 
 const ACTIVITY_FIELD_BY_PLATFORM = Object.freeze({
   github: "githubCount",
@@ -475,8 +476,8 @@ const evaluateUserGoalsInternal = async (
 
   // Batch fetch user (+ optional history) once across all active goals
   const userSelect = needsLcRatingHistory
-    ? "platformStats +leetcodeRatingHistory"
-    : "platformStats";
+    ? "email notifications platformStats +leetcodeRatingHistory"
+    : "email notifications platformStats";
 
   const [userDoc, cfProfile] = await Promise.all([
     User.findById(userObjId).select(userSelect).lean(),
@@ -583,7 +584,16 @@ const evaluateUserGoalsInternal = async (
 
     if (trulyNewEvents.length > 0) {
       const updated = await recordVerifiedGoalEvents(userObjId, goal._id, trulyNewEvents);
-      if (
+      if (updated.status === "completed") {
+        await emitGoalNotification({
+          user: userDoc,
+          userId: userObjId,
+          goal: { ...goal, currentProgress: updated.currentProgress, status: "completed" },
+          eventType: "goal_completed",
+          idempotencyKey: `goal_completed:${goal._id}`,
+          now: syncTimestamp,
+        }).catch(() => {});
+      } else if (
         isPastDeadline &&
         canFailOnPlatform &&
         updated.status === "active" &&
@@ -593,15 +603,40 @@ const evaluateUserGoalsInternal = async (
           { _id: goal._id, userId: userObjId, status: "active", deletedAt: null },
           { $set: { status: "failed" } }
         );
+        await emitGoalNotification({
+          user: userDoc,
+          userId: userObjId,
+          goal: { ...goal, currentProgress: updated.currentProgress, status: "failed" },
+          eventType: "goal_failed",
+          idempotencyKey: `goal_failed:${goal._id}`,
+          now: syncTimestamp,
+        }).catch(() => {});
       }
       updatedGoals++;
     } else if (cacheMismatch || staleSourceIds.length > 0) {
       const rebuilt = await rebuildGoalProgressFromEvents(userObjId, goal._id);
-      if (isPastDeadline && canFailOnPlatform && rebuilt.currentProgress < goal.targetValue) {
+      if (rebuilt.status === "completed") {
+        await emitGoalNotification({
+          user: userDoc,
+          userId: userObjId,
+          goal: { ...goal, currentProgress: rebuilt.currentProgress, status: "completed" },
+          eventType: "goal_completed",
+          idempotencyKey: `goal_completed:${goal._id}`,
+          now: syncTimestamp,
+        }).catch(() => {});
+      } else if (isPastDeadline && canFailOnPlatform && rebuilt.currentProgress < goal.targetValue) {
         await UserGoal.updateMany(
           { _id: goal._id, userId: userObjId, status: "active", deletedAt: null },
           { $set: { status: "failed" } }
         );
+        await emitGoalNotification({
+          user: userDoc,
+          userId: userObjId,
+          goal: { ...goal, currentProgress: rebuilt.currentProgress, status: "failed" },
+          eventType: "goal_failed",
+          idempotencyKey: `goal_failed:${goal._id}`,
+          now: syncTimestamp,
+        }).catch(() => {});
       }
       updatedGoals++;
     } else if (needsFailTransition) {
@@ -609,6 +644,14 @@ const evaluateUserGoalsInternal = async (
         { _id: goal._id, userId: userObjId, status: "active", deletedAt: null },
         { $set: { status: "failed" } }
       );
+      await emitGoalNotification({
+        user: userDoc,
+        userId: userObjId,
+        goal: { ...goal, currentProgress: existingSum, status: "failed" },
+        eventType: "goal_failed",
+        idempotencyKey: `goal_failed:${goal._id}`,
+        now: syncTimestamp,
+      }).catch(() => {});
       updatedGoals++;
     }
   }

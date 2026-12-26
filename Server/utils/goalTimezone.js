@@ -126,3 +126,14 @@ export const parseGoalDateBoundary = (
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
+/**
+ * Returns the whole-day calendar difference (toKey - fromKey) between two YYYY-MM-DD strings.
+ */
+export const diffCalendarDateKeys = (fromKey, toKey) => {
+  const [fy, fm, fd] = fromKey.split("-").map(Number);
+  const [ty, tm, td] = toKey.split("-").map(Number);
+  const msFrom = Date.UTC(fy, fm - 1, fd);
+  const msTo = Date.UTC(ty, tm - 1, td);
+  return Math.round((msTo - msFrom) / (1000 * 60 * 60 * 24));
+};
+

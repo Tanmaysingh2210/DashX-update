@@ -14,6 +14,7 @@ import GoalEvent from "../models/GoalEvent.js";
 import GoalProgress from "../models/GoalProgress.js";
 import Activity from "../models/Activity.js";
 import CodeforcesProfile from "../models/CodeforcesProfile.js";
+import GoalNotification from "../models/GoalNotification.js";
 import goalRoutes from "../routes/goalRoutes.js";
 import { errorHandler, notFound } from "../middleware/errorHandler.js";
 
@@ -25,6 +26,7 @@ const eventsStore = new Map();
 const progressStore = new Map();
 const activityStore = new Map();
 const cfProfileStore = new Map();
+const notificationsStore = new Map();
 
 const clone = (val) => {
   if (val === null || typeof val !== "object") return val;
@@ -152,6 +154,10 @@ describe("Custom Goals Backend APIs (/api/goals)", () => {
       progressFindOneAndUpdate: GoalProgress.findOneAndUpdate,
       activityFind: Activity.find,
       cfProfileFindOne: CodeforcesProfile.findOne,
+      notifFind: GoalNotification.find,
+      notifCountDocuments: GoalNotification.countDocuments,
+      notifFindOneAndUpdate: GoalNotification.findOneAndUpdate,
+      notifUpdateMany: GoalNotification.updateMany,
     };
 
     mongoose.startSession = async () => ({
@@ -241,6 +247,39 @@ describe("Custom Goals Backend APIs (/api/goals)", () => {
 
     CodeforcesProfile.findOne = () => chainable(() => null);
 
+    GoalNotification.find = (filter) =>
+      chainable(() =>
+        clone(Array.from(notificationsStore.values()).filter((n) => matchesFilter(n, filter)))
+      );
+
+    GoalNotification.countDocuments = (filter) =>
+      chainable(() =>
+        Array.from(notificationsStore.values()).filter((n) => matchesFilter(n, filter)).length
+      );
+
+    GoalNotification.findOneAndUpdate = (filter, update) =>
+      chainable(() => {
+        for (const [id, n] of notificationsStore.entries()) {
+          if (matchesFilter(n, filter)) {
+            const updated = { ...n, ...update.$set };
+            notificationsStore.set(id, clone(updated));
+            return clone(updated);
+          }
+        }
+        return null;
+      });
+
+    GoalNotification.updateMany = async (filter, update) => {
+      let modifiedCount = 0;
+      for (const [id, n] of notificationsStore.entries()) {
+        if (matchesFilter(n, filter)) {
+          notificationsStore.set(id, { ...n, ...update.$set });
+          modifiedCount++;
+        }
+      }
+      return { modifiedCount };
+    };
+
     cookieA = makeCookieFor(userAId);
     cookieB = makeCookieFor(userBId);
 
@@ -268,6 +307,10 @@ describe("Custom Goals Backend APIs (/api/goals)", () => {
     GoalProgress.findOneAndUpdate = originals.progressFindOneAndUpdate;
     Activity.find = originals.activityFind;
     CodeforcesProfile.findOne = originals.cfProfileFindOne;
+    GoalNotification.find = originals.notifFind;
+    GoalNotification.countDocuments = originals.notifCountDocuments;
+    GoalNotification.findOneAndUpdate = originals.notifFindOneAndUpdate;
+    GoalNotification.updateMany = originals.notifUpdateMany;
     await new Promise((resolve) => server.close(resolve));
   });
 
@@ -278,6 +321,7 @@ describe("Custom Goals Backend APIs (/api/goals)", () => {
     progressStore.clear();
     activityStore.clear();
     cfProfileStore.clear();
+    notificationsStore.clear();
 
     usersStore.set(String(userAId), {
       _id: userAId,
@@ -699,5 +743,93 @@ describe("Custom Goals Backend APIs (/api/goals)", () => {
     } finally {
       GoalEvent.find = prevEventFind;
     }
+  });
+
+  it("blocks fake manual progress/completion tampering, secures notifications, and supports POST /api/goals/reconcile", async () => {
+    const todayUtc = new Date().toISOString().split("T")[0];
+    const futureEnd = new Date(Date.now() + 20 * 86400000).toISOString().split("T")[0];
+
+    // 1. Block fake progress or completed status on POST /api/goals
+    const fakePost = await requestJson("POST", "/api/goals", {
+      cookie: cookieA,
+      body: {
+        title: "Fake completed goal",
+        platform: "github",
+        metric: "github_active_days",
+        targetValue: 10,
+        startDate: todayUtc,
+        deadline: futureEnd,
+        status: "completed",
+        currentProgress: 10,
+      },
+    });
+    assert.equal(fakePost.status, 400);
+
+    // 2. Seed valid goal and block manual progress/status mutation on PATCH /api/goals/:goalId
+    const goal = await UserGoal.create({
+      userId: userAId,
+      title: "Active GitHub days",
+      platform: "github",
+      metric: "github_active_days",
+      targetValue: 10,
+      startDate: new Date("2026-12-01T00:00:00.000Z"),
+      deadline: new Date(Date.now() + 20 * 86400000),
+      timezone: "UTC",
+      status: "active",
+      currentProgress: 99, // intentionally corrupted cache
+    });
+
+    const fakePatchProgress = await requestJson("PATCH", `/api/goals/${goal._id}`, {
+      cookie: cookieA,
+      body: { currentProgress: 10 },
+    });
+    const fakePatchStatus = await requestJson("PATCH", `/api/goals/${goal._id}`, {
+      cookie: cookieA,
+      body: { status: "completed" },
+    });
+    assert.equal(fakePatchProgress.status, 400);
+    assert.equal(fakePatchStatus.status, 400);
+
+    // 3. Reconcile endpoint repairs corrupted cache from trusted DB records
+    activityStore.set(`${userAId}:2026-12-20`, { userId: userAId, date: "2026-12-20", githubCount: 3 });
+    const recRes = await requestJson("POST", "/api/goals/reconcile", { cookie: cookieA });
+    assert.equal(recRes.status, 200);
+    assert.equal(goalsStore.get(String(goal._id)).currentProgress, 1);
+
+    // 4. Notifications HTTP API enforces auth and ownership
+    const unauthNotif = await requestJson("GET", "/api/goals/notifications");
+    assert.equal(unauthNotif.status, 401);
+
+    const nId = new Types.ObjectId();
+    notificationsStore.set(String(nId), {
+      _id: nId,
+      userId: userAId,
+      goalId: goal._id,
+      eventType: "goal_created",
+      idempotencyKey: `goal_created:${goal._id}`,
+      title: "GitHub goal created",
+      message: "Target: 10 days",
+      deliveryStatus: "delivered",
+      readAt: null,
+      createdAt: new Date(),
+    });
+
+    const listNotif = await requestJson("GET", "/api/goals/notifications", { cookie: cookieA });
+    assert.equal(listNotif.status, 200);
+    assert.equal(listNotif.data.unreadCount, 1);
+
+    // User B cannot mark User A's notification read
+    const crossRead = await requestJson("PATCH", `/api/goals/notifications/${nId}/read`, {
+      cookie: cookieB,
+    });
+    assert.equal(crossRead.status, 404);
+
+    // User A marks all read
+    const markAll = await requestJson("PATCH", "/api/goals/notifications/read-all", {
+      cookie: cookieA,
+    });
+    assert.equal(markAll.status, 200);
+    const afterList = await requestJson("GET", "/api/goals/notifications", { cookie: cookieA });
+    assert.equal(afterList.data.unreadCount, 0);
   });
 });

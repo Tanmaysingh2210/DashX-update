@@ -1,6 +1,11 @@
 import { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import {
+  fetchGoalNotifications,
+  markAllGoalNotificationsRead,
+  markGoalNotificationRead,
+} from "../api/goals";
 import { TargetIcon } from "./Icons";
 import "./Navbar.css";
 
@@ -16,18 +21,77 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifLoading, setNotifLoading] = useState(false);
   const menuRef = useRef(null);
+  const notifRef = useRef(null);
 
-  // close dropdown when clicking outside
+  // close dropdowns when clicking outside
   useEffect(() => {
     const handler = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false);
       }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    fetchGoalNotifications(20)
+      .then((res) => {
+        if (!active) return;
+        setNotifications(res.notifications);
+        setUnreadCount(res.unreadCount);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, user?.notifications]);
+
+  const handleToggleNotifications = async () => {
+    const nextOpen = !notifOpen;
+    setNotifOpen(nextOpen);
+    setMenuOpen(false);
+    if (nextOpen) {
+      setNotifLoading(true);
+      try {
+        const res = await fetchGoalNotifications(20);
+        setNotifications(res.notifications);
+        setUnreadCount(res.unreadCount);
+      } catch {
+        // silent fallback
+      } finally {
+        setNotifLoading(false);
+      }
+    }
+  };
+
+  const handleOpenNotification = async (item) => {
+    if (!item.readAt) {
+      setNotifications((prev) =>
+        prev.map((n) => (n._id === item._id ? { ...n, readAt: new Date().toISOString() } : n))
+      );
+      setUnreadCount((c) => Math.max(0, c - 1));
+      markGoalNotificationRead(item._id).catch(() => {});
+    }
+    setNotifOpen(false);
+    navigate("/goals");
+  };
+
+  const handleMarkAllRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, readAt: n.readAt || new Date().toISOString() })));
+    setUnreadCount(0);
+    await markAllGoalNotificationsRead().catch(() => {});
+  };
 
   const handleLogout = async () => {
     setMenuOpen(false);
@@ -59,12 +123,83 @@ const Navbar = () => {
         <div className="navbar__actions">
           {isAuthenticated ? (
             <>
-              <button className="navbar__icon-btn" aria-label="Notifications" type="button">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
+              <div className="navbar__notif-wrap" ref={notifRef}>
+                <button
+                  className="navbar__icon-btn"
+                  aria-label="Notifications"
+                  aria-expanded={notifOpen}
+                  onClick={handleToggleNotifications}
+                  type="button"
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  {unreadCount > 0 && user?.notifications !== false && (
+                    <span className="navbar__notif-badge" aria-label={`${unreadCount} unread notifications`}>
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="navbar__dropdown navbar__notif-dropdown">
+                    <div className="navbar__notif-header">
+                      <span className="navbar__dropdown-name">Notifications</span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn--ghost navbar__notif-mark-all"
+                          onClick={handleMarkAllRead}
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+                    <div className="navbar__dropdown-divider" />
+
+                    {user?.notifications === false ? (
+                      <div className="navbar__notif-empty">
+                        <p className="body-md">Goal notifications are turned off.</p>
+                        <button
+                          type="button"
+                          className="btn btn--ghost"
+                          onClick={() => {
+                            setNotifOpen(false);
+                            navigate("/settings");
+                          }}
+                        >
+                          Enable in Settings
+                        </button>
+                      </div>
+                    ) : notifLoading && notifications.length === 0 ? (
+                      <p className="body-md navbar__notif-empty">Loading notifications…</p>
+                    ) : notifications.length === 0 ? (
+                      <p className="body-md navbar__notif-empty">
+                        No goal notifications yet. Updates appear when goals start, approach deadlines, or finish.
+                      </p>
+                    ) : (
+                      <ul className="navbar__notif-list">
+                        {notifications.map((item) => (
+                          <li key={item._id}>
+                            <button
+                              type="button"
+                              className={`navbar__notif-item ${item.readAt ? "" : "is-unread"}`}
+                              onClick={() => handleOpenNotification(item)}
+                            >
+                              <div className="navbar__notif-item-top">
+                                <span className="navbar__notif-title">{item.title}</span>
+                                {!item.readAt && <span className="navbar__notif-dot" />}
+                              </div>
+                              <p className="navbar__notif-msg">{item.message}</p>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Avatar with dropdown — clicking opens menu, NOT logout */}
               <div className="navbar__avatar-wrap" ref={menuRef}>

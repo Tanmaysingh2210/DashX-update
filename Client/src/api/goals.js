@@ -39,3 +39,21 @@ export const deleteGoal = async (goalId) => {
   const { data } = await api.delete(`/api/goals/${goalId}`);
   return data;
 };
+
+export const fetchGoalNotifications = async (limit = 20) => {
+  const { data } = await api.get("/api/goals/notifications", { params: { limit } });
+  return {
+    notifications: data.notifications || [],
+    unreadCount: data.unreadCount || 0,
+  };
+};
+
+export const markGoalNotificationRead = async (notificationId) => {
+  const { data } = await api.patch(`/api/goals/notifications/${notificationId}/read`);
+  return data.notification;
+};
+
+export const markAllGoalNotificationsRead = async () => {
+  const { data } = await api.patch("/api/goals/notifications/read-all");
+  return data;
+};

@@ -21,6 +21,7 @@ import {
   evaluateGoalsAfterSync,
   reconcileGoalsForUser,
 } from "./goalEvaluationService.js";
+import { emitGoalNotification } from "./goalNotificationService.js";
 
 const STATUS_SORT_ORDER = Object.freeze({
   active: 0,
@@ -151,22 +152,30 @@ const expirePastDueActiveGoalsForUser = async (user, now = new Date()) => {
     status: "active",
     deadline: { $lt: now },
   })
-    .select("_id platform deadline currentProgress targetValue")
+    .select("_id userId title platform metric timezone deadline startDate currentProgress targetValue")
     .lean();
 
-  const toFailIds = expiredCandidates
-    .filter(
-      (g) =>
-        Number(g.currentProgress || 0) < Number(g.targetValue || 0) &&
-        hasConfirmedPostDeadlineSync(user, g)
-    )
-    .map((g) => g._id);
+  const toFail = expiredCandidates.filter(
+    (g) =>
+      Number(g.currentProgress || 0) < Number(g.targetValue || 0) &&
+      hasConfirmedPostDeadlineSync(user, g)
+  );
+  const toFailIds = toFail.map((g) => g._id);
 
   if (toFailIds.length > 0) {
     await UserGoal.updateMany(
       { _id: { $in: toFailIds }, status: "active", deletedAt: null },
       { $set: { status: "failed" } }
     );
+    for (const g of toFail) {
+      await emitGoalNotification({
+        user,
+        goal: { ...g, status: "failed" },
+        eventType: "goal_failed",
+        idempotencyKey: `goal_failed:${g._id}`,
+        now,
+      }).catch(() => {});
+    }
   }
 };
 
@@ -218,6 +227,17 @@ export const listAvailableMetrics = (user) => {
 };
 
 export const createGoalForUser = async (user, payload = {}) => {
+  if (
+    payload.currentProgress !== undefined ||
+    payload.status !== undefined ||
+    payload.completedAt !== undefined
+  ) {
+    throw createHttpError(
+      400,
+      "Goal progress and status are automatically computed by DashX and cannot be set manually."
+    );
+  }
+
   const rawTitle = typeof payload.title === "string" ? payload.title.trim() : "";
   const platform = typeof payload.platform === "string" ? payload.platform.trim() : "";
   const metric = typeof payload.metric === "string" ? payload.metric.trim() : "";
@@ -340,7 +360,20 @@ export const createGoalForUser = async (user, payload = {}) => {
     deletedAt: null,
   }).lean();
 
-  return formatGoalResponse(refreshed || created, now);
+  const finalGoal = refreshed || created;
+  const creationEventType =
+    finalGoal.status === "completed" ? "goal_completed" : "goal_created";
+  await emitGoalNotification({
+    user,
+    goal: finalGoal,
+    eventType: creationEventType,
+    idempotencyKey: `${creationEventType}:${finalGoal._id}`,
+    now,
+  }).catch((err) => {
+    console.warn(`[GoalNotification] create emit warning:`, err.message);
+  });
+
+  return formatGoalResponse(finalGoal, now);
 };
 
 export const listGoalsForUser = async (user, filters = {}) => {
@@ -477,6 +510,19 @@ export const updateGoalForUser = async (user, goalId, updates = {}) => {
       throw createHttpError(400, `Cannot update a ${goal.status} goal.`);
     }
 
+    if (
+      updates.currentProgress !== undefined ||
+      updates.status !== undefined ||
+      updates.completedAt !== undefined ||
+      updates.baselineValue !== undefined ||
+      updates.deletedAt !== undefined
+    ) {
+      throw createHttpError(
+        400,
+        "Goal progress and completion status are calculated automatically and cannot be modified manually."
+      );
+    }
+
     const wantsPlatformChange =
       updates.platform !== undefined && updates.platform !== goal.platform;
     const wantsMetricChange =
@@ -579,7 +625,9 @@ export const updateGoalForUser = async (user, goalId, updates = {}) => {
       goal.deadline = nextDeadline;
     }
 
-    if (goal.status === "active" && goal.currentProgress >= goal.targetValue) {
+    const becameCompleted =
+      goal.status === "active" && goal.currentProgress >= goal.targetValue;
+    if (becameCompleted) {
       goal.status = "completed";
       goal.completedAt = goal.completedAt || new Date();
     }
@@ -601,6 +649,15 @@ export const updateGoalForUser = async (user, goalId, updates = {}) => {
         },
         { upsert: true, runValidators: true, ...(session && { session }) }
       );
+    }
+
+    if (becameCompleted) {
+      await emitGoalNotification({
+        user,
+        goal,
+        eventType: "goal_completed",
+        idempotencyKey: `goal_completed:${goal._id}`,
+      }).catch(() => {});
     }
 
     return formatGoalResponse(goal);
@@ -625,6 +682,13 @@ export const cancelGoalForUser = async (user, goalId) => {
 
   goal.status = "cancelled";
   await goal.save();
+
+  await emitGoalNotification({
+    user,
+    goal,
+    eventType: "goal_cancelled",
+    idempotencyKey: `goal_cancelled:${goal._id}`,
+  }).catch(() => {});
 
   return formatGoalResponse(goal);
 };

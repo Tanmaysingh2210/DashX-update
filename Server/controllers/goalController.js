@@ -9,6 +9,11 @@ import {
   reconcileUserGoals,
   updateGoalForUser,
 } from "../services/goalService.js";
+import {
+  listUserNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "../services/goalNotificationService.js";
 
 /**
  * GET /api/goals/available-metrics
@@ -129,6 +134,56 @@ export const reconcileGoals = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       ...summary,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/goals/notifications
+ */
+export const getGoalNotifications = async (req, res, next) => {
+  try {
+    const result = await listUserNotifications(req.user._id, {
+      limit: req.query.limit,
+    });
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * PATCH /api/goals/notifications/read-all
+ */
+export const readAllGoalNotifications = async (req, res, next) => {
+  try {
+    const result = await markAllNotificationsRead(req.user._id);
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * PATCH /api/goals/notifications/:notificationId/read
+ */
+export const readOneGoalNotification = async (req, res, next) => {
+  try {
+    const notification = await markNotificationRead(
+      req.user._id,
+      req.params.notificationId
+    );
+    return res.status(200).json({
+      success: true,
+      notification,
     });
   } catch (err) {
     return next(err);

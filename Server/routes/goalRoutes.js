@@ -6,7 +6,10 @@ import {
   deleteGoal,
   getAvailableMetrics,
   getGoalById,
+  getGoalNotifications,
   getGoals,
+  readAllGoalNotifications,
+  readOneGoalNotification,
   reconcileGoals,
   updateGoal,
 } from "../controllers/goalController.js";
@@ -18,6 +21,9 @@ router.use(verifyToken);
 
 // Must come before /:goalId so static routes are never treated as a goalId
 router.get("/available-metrics", getAvailableMetrics);
+router.get("/notifications", getGoalNotifications);
+router.patch("/notifications/read-all", readAllGoalNotifications);
+router.patch("/notifications/:notificationId/read", readOneGoalNotification);
 router.post("/reconcile", reconcileGoals);
 
 router.post("/", createGoal);

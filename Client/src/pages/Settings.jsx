@@ -72,6 +72,7 @@ const Settings = () => {
       } else {
         await api.patch("/auth/preferences", { [key]: newValue });
       }
+      await refreshUser();
     } catch {
       // revert on failure
       setPrefs((p) => ({ ...p, [key]: !newValue }));

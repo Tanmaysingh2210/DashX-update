@@ -210,3 +210,107 @@
   background-color: rgba(255, 180, 171, 0.08);
   color: var(--color-error);
 }
+
+/* ── notification bell dropdown ── */
+
+.navbar__notif-wrap {
+  position: relative;
+}
+
+.navbar__icon-btn {
+  position: relative;
+}
+
+.navbar__notif-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-container);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.navbar__notif-dropdown {
+  width: min(340px, calc(100vw - 24px));
+}
+
+.navbar__notif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+}
+
+.navbar__notif-mark-all {
+  padding: 2px 4px;
+  font-size: var(--fs-label-md);
+}
+
+.navbar__notif-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.navbar__notif-item {
+  width: 100%;
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.navbar__notif-item:hover {
+  background-color: var(--fill-ghost);
+}
+
+.navbar__notif-item.is-unread {
+  background-color: rgba(192, 132, 252, 0.06);
+}
+
+.navbar__notif-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.navbar__notif-title {
+  font-size: var(--fs-body-md);
+  font-weight: 500;
+  color: var(--color-on-surface);
+}
+
+.navbar__notif-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.navbar__notif-msg {
+  font-size: var(--fs-label-md);
+  line-height: 18px;
+  color: var(--color-on-surface-variant);
+}
+
+.navbar__notif-empty {
+  padding: var(--space-4);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
