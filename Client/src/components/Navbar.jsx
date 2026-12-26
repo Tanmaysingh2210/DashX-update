@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { TargetIcon } from "./Icons";
 import "./Navbar.css";
 
 const NAV_LINKS = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/activity",  label: "Activity"  },
+  { to: "/goals",     label: "Goals"     },
   { to: "/settings",  label: "Settings"  },
 ];
 
@@ -102,6 +104,14 @@ const Navbar = () => {
                       type="button"
                     >
                       <DashboardIcon /> Dashboard
+                    </button>
+
+                    <button
+                      className="navbar__dropdown-item"
+                      onClick={() => { setMenuOpen(false); navigate("/goals"); }}
+                      type="button"
+                    >
+                      <TargetIcon width={15} height={15} /> Goals
                     </button>
 
                     <div className="navbar__dropdown-divider" />

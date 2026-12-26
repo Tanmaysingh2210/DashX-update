@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useActivity } from "../context/ActivityContext";
 import Heatmap from "../components/Heatmap";
@@ -14,7 +15,9 @@ import {
   RefreshIcon,
   CommitIcon,
   ClockIcon,
+  TargetIcon,
 } from "../components/Icons";
+import GoalCreateModal from "../components/GoalCreateModal";
 import "./Dashboard.css";
 import { ShareIcon } from "../assets/Icons";
 import ConnectPlatformsBanner from "../components/ConnectPlatformsBanner";
@@ -65,7 +68,9 @@ const SYNC_STEPS = [
 ];
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
+  const [goalModalOpen, setGoalModalOpen] = useState(false);
   const { user, refreshUser } = useAuth();
   const { days, stats, platformStats, loading, syncing, error, clearError, loadAll, sync } = useActivity();
   const [cfRatingHistory, setCfRatingHistory] = useState([]);
@@ -338,6 +343,14 @@ const Dashboard = () => {
           </p>
         </div>
         <div className="dashboard__header-actions">
+          <button
+            className="btn btn--primary"
+            onClick={() => setGoalModalOpen(true)}
+            type="button"
+          >
+            <TargetIcon width={16} height={16} />
+            New goal
+          </button>
           <button
             className="btn btn--secondary"
             onClick={handleShare}
@@ -656,6 +669,12 @@ const Dashboard = () => {
           </div>
         </>
       )}
+
+      <GoalCreateModal
+        isOpen={goalModalOpen}
+        onClose={() => setGoalModalOpen(false)}
+        onCreated={() => navigate("/goals")}
+      />
     </div>
   );
 };

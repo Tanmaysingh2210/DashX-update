@@ -223,6 +223,31 @@ const expirePastDueActiveGoalsForUser = async (userId, now = new Date()) => {
 
 // ─── Service API methods ──────────────────────────────────────────────────────
 
+export const listConnectedPlatformsSummary = (user) => {
+  const candidates = [
+    { platform: "github", handle: user?.githubUsername || null },
+    { platform: "leetcode", handle: user?.leetcodeUsername || null },
+    { platform: "codeforces", handle: user?.codeforcesHandle || null },
+    {
+      platform: "tryhackme",
+      handle: user?.tryhackmeUsername && user?.tryhackmeUserId ? user.tryhackmeUsername : null,
+    },
+  ];
+  const available = getAvailableMetricsForUser(user);
+
+  return candidates
+    .filter((c) => Boolean(c.handle))
+    .map((c) => {
+      const count = available.filter((m) => m.platform === c.platform).length;
+      return {
+        platform: c.platform,
+        handle: c.handle,
+        availableMetricsCount: count,
+        verifiable: count > 0,
+      };
+    });
+};
+
 export const listAvailableMetrics = (user) => {
   return getAvailableMetricsForUser(user).map((entry) => ({
     key: entry.key,
@@ -230,6 +255,9 @@ export const listAvailableMetrics = (user) => {
     platform: entry.platform,
     displayName: entry.displayName,
     description: entry.description,
+    countingRule: entry.countingRule,
+    limitations: entry.limitations,
+    previewPhrase: entry.previewPhrase,
     unit: entry.unit,
     suggestedRange: {
       min: entry.minTarget,

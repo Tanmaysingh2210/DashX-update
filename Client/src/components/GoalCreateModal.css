@@ -1,0 +1,482 @@
+.goal-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: rgba(8, 6, 18, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.goal-modal {
+  width: 100%;
+  max-width: 640px;
+  max-height: min(90vh, 780px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  background-color: var(--color-surface);
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-float);
+  padding: var(--space-6);
+  overflow: hidden;
+}
+
+.goal-modal:focus {
+  outline: none;
+}
+
+.goal-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.goal-modal__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.goal-icon-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+.goal-icon-badge--primary {
+  background-color: rgba(192, 132, 252, 0.14);
+  color: var(--color-primary);
+}
+
+.goal-icon-badge--secondary {
+  background-color: rgba(123, 219, 128, 0.12);
+  color: var(--color-secondary);
+}
+
+.goal-icon-badge--tertiary {
+  background-color: rgba(255, 184, 103, 0.12);
+  color: var(--color-tertiary);
+}
+
+.goal-icon-badge--danger {
+  background-color: rgba(224, 82, 82, 0.12);
+  color: var(--color-danger);
+}
+
+.goal-modal__close {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--color-on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.goal-modal__close:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  color: var(--color-on-surface);
+}
+
+/* ── Stepper ── */
+
+.goal-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.goal-stepper__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-label-md);
+  color: var(--color-outline);
+}
+
+.goal-stepper__num {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.goal-stepper__item--active {
+  color: var(--color-on-surface);
+  font-weight: 500;
+}
+
+.goal-stepper__item--active .goal-stepper__num {
+  border-color: var(--color-primary);
+  background-color: rgba(192, 132, 252, 0.16);
+  color: var(--color-primary);
+}
+
+.goal-stepper__item--done {
+  color: var(--color-secondary);
+}
+
+.goal-stepper__item--done .goal-stepper__num {
+  border-color: rgba(123, 219, 128, 0.4);
+  background-color: rgba(123, 219, 128, 0.12);
+  color: var(--color-secondary);
+}
+
+/* ── Form & body ── */
+
+.goal-modal__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  flex: 1;
+}
+
+.goal-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-y: auto;
+  padding-right: 2px;
+  flex: 1;
+}
+
+.goal-modal__loading,
+.goal-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+}
+
+.goal-modal__spinner {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--color-primary);
+  border-radius: var(--radius-full);
+  animation: spin 0.7s linear infinite;
+}
+
+.goal-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ── Step 1: Platforms ── */
+
+.goal-platform-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+}
+
+.goal-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface-low);
+  color: var(--color-on-surface);
+  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.goal-choice-card:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background-color: var(--color-surface-high);
+}
+
+.goal-choice-card.is-selected {
+  border-color: var(--color-primary);
+  background-color: rgba(192, 132, 252, 0.08);
+}
+
+.goal-choice-card.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.goal-choice-card__top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.goal-choice-card__handle {
+  color: var(--color-on-surface-variant);
+}
+
+.goal-pill--muted {
+  background-color: var(--fill-ghost);
+  color: var(--color-outline);
+}
+
+.goal-pill--accent {
+  background-color: rgba(192, 132, 252, 0.14);
+  color: var(--color-primary);
+}
+
+/* ── Step 2: Metrics ── */
+
+.goal-metric-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.goal-metric-card {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface-low);
+  color: var(--color-on-surface);
+  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.goal-metric-card:hover {
+  border-color: var(--border-hover);
+  background-color: var(--color-surface-high);
+}
+
+.goal-metric-card.is-selected {
+  border-color: var(--color-primary);
+  background-color: rgba(192, 132, 252, 0.08);
+}
+
+.goal-metric-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.goal-info-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface-lowest);
+}
+
+.goal-info-box--subtle {
+  background-color: var(--color-surface-low);
+}
+
+.goal-info-box__row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ── Step 3: Target ── */
+
+.goal-target-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.goal-target-input-row input {
+  flex: 1;
+}
+
+.goal-target-unit {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface-high);
+  color: var(--color-on-surface-variant);
+}
+
+.goal-hint {
+  font-size: var(--fs-label-md);
+  color: var(--color-outline);
+}
+
+.goal-presets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.goal-presets__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.goal-preset-btn {
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface-low);
+  color: var(--color-on-surface-variant);
+  font-size: var(--fs-label-md);
+  transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.goal-preset-btn:hover {
+  border-color: var(--border-hover);
+  color: var(--color-on-surface);
+}
+
+.goal-preset-btn.is-selected {
+  border-color: var(--color-primary);
+  background-color: rgba(192, 132, 252, 0.14);
+  color: var(--color-primary);
+}
+
+/* ── Step 4: Dates & Timezone ── */
+
+.goal-date-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
+}
+
+.goal-select {
+  background-color: var(--color-surface-lowest);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  color: var(--color-on-surface);
+  width: 100%;
+}
+
+.goal-select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.15);
+}
+
+/* ── Step 5: Preview ── */
+
+.goal-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface-lowest);
+}
+
+.goal-preview-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.goal-preview-card__statement {
+  font-size: var(--fs-body-lg);
+  line-height: var(--lh-body-lg);
+  color: var(--color-on-surface);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-primary);
+  background-color: rgba(192, 132, 252, 0.06);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.goal-preview-meta {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+}
+
+.goal-preview-meta div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ── Alerts & Footer ── */
+
+.goal-alert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.goal-alert--error {
+  border: 1px solid rgba(255, 180, 171, 0.35);
+  background-color: rgba(255, 180, 171, 0.08);
+  color: var(--color-error);
+}
+
+.goal-alert--success {
+  border: 1px solid rgba(123, 219, 128, 0.35);
+  background-color: rgba(123, 219, 128, 0.08);
+  color: var(--color-secondary);
+}
+
+.goal-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 640px) {
+  .goal-modal-backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .goal-modal {
+    max-width: 100%;
+    max-height: 92vh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding: var(--space-4);
+  }
+
+  .goal-stepper__label {
+    display: none;
+  }
+
+  .goal-platform-grid,
+  .goal-date-grid,
+  .goal-preview-meta {
+    grid-template-columns: 1fr;
+  }
+}

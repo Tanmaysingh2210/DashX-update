@@ -8,6 +8,7 @@ import Home from "./pages/Home";
 import Setup from "./pages/Setup";
 import Dashboard from "./pages/Dashboard";
 import Activity from "./pages/Activity";
+import Goals from "./pages/Goals";
 import Settings from "./pages/Settings";
 import PublicProfile from "./pages/PublicProfile";
 import AuthCallback from "./pages/AuthCallback";
@@ -42,6 +43,7 @@ function App() {
         >
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/activity" element={<Activity />} />
+          <Route path="/goals" element={<Goals />} />
           <Route path="/settings" element={<Settings />} />
         </Route>
 

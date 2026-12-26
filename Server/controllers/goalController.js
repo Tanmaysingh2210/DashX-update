@@ -4,6 +4,7 @@ import {
   deleteGoalForUser,
   getGoalDetailsForUser,
   listAvailableMetrics,
+  listConnectedPlatformsSummary,
   listGoalsForUser,
   updateGoalForUser,
 } from "../services/goalService.js";
@@ -14,9 +15,11 @@ import {
 export const getAvailableMetrics = async (req, res, next) => {
   try {
     const metrics = listAvailableMetrics(req.user);
+    const connectedPlatforms = listConnectedPlatformsSummary(req.user);
     return res.status(200).json({
       success: true,
       metrics,
+      connectedPlatforms,
     });
   } catch (err) {
     return next(err);
