@@ -8,6 +8,7 @@ import authRoutes from "./routes/authRoutes.js";
 import activityRoutes from "./routes/activityRoutes.js";
 import codeforcesRoutes from "./routes/codeforcesRoutes.js";
 import publicRoutes from "./routes/pulicRoutes.js";
+import goalRoutes from "./routes/goalRoutes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { startAutoSync } from "./jobs/autoSync.js";
 import cron from "node-cron";
@@ -45,6 +46,8 @@ app.use("/api/codeforces", codeforcesRoutes);
 app.use("/codeforces", codeforcesRoutes);
 app.use("/public", publicRoutes);
 app.use("/api/public", publicRoutes);
+app.use("/api/goals", goalRoutes);
+app.use("/goals", goalRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -1,0 +1,635 @@
+import { Types } from "mongoose";
+import UserGoal from "../models/UserGoal.js";
+import GoalEvent from "../models/GoalEvent.js";
+import GoalProgress from "../models/GoalProgress.js";
+import Activity from "../models/Activity.js";
+import CodeforcesProfile from "../models/CodeforcesProfile.js";
+import {
+  GOAL_PLATFORMS,
+  GOAL_STATUSES,
+  getAvailableMetricsForUser,
+  getGoalMetric,
+  isUserConnectedToPlatform,
+  validateGoalMetricTarget,
+} from "../config/goalMetrics.js";
+import {
+  isValidIanaTimezone,
+  parseGoalDateBoundary,
+  toDateKeyInTimezone,
+} from "../utils/goalTimezone.js";
+import { runWithTransactionIfSupported } from "../utils/mongoTransactions.js";
+import {
+  getOwnedGoalProgressHistory,
+  recordVerifiedGoalEvents,
+} from "./goalStorageService.js";
+
+const STATUS_SORT_ORDER = Object.freeze({
+  active: 0,
+  completed: 1,
+  failed: 2,
+  cancelled: 3,
+});
+
+const createHttpError = (statusCode, message) => {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+};
+
+const assertValidObjectId = (goalId) => {
+  if (!Types.ObjectId.isValid(goalId)) {
+    throw createHttpError(400, "Invalid goalId format.");
+  }
+  return new Types.ObjectId(goalId);
+};
+
+const computePercentage = (currentProgress, targetValue) => {
+  if (!Number.isFinite(targetValue) || targetValue <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((currentProgress / targetValue) * 10000) / 100));
+};
+
+const buildDeadlineInfo = (goal, now = new Date()) => {
+  const deadlineMs = new Date(goal.deadline).getTime();
+  const startMs = new Date(goal.startDate).getTime();
+  const msRemaining = Math.max(0, deadlineMs - now.getTime());
+  const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+  return {
+    startDate: goal.startDate,
+    deadline: goal.deadline,
+    timezone: goal.timezone,
+    startDateKey: toDateKeyInTimezone(startMs, goal.timezone),
+    deadlineDateKey: toDateKeyInTimezone(deadlineMs, goal.timezone),
+    isExpired: now.getTime() > deadlineMs,
+    msRemaining,
+    daysRemaining,
+  };
+};
+
+export const formatGoalResponse = (goal, now = new Date()) => {
+  const plain = typeof goal.toObject === "function" ? goal.toObject() : goal;
+  const currentProgress = Number(plain.currentProgress || 0);
+  const targetValue = Number(plain.targetValue || 1);
+  const metricDef = getGoalMetric(plain.metric);
+
+  return {
+    _id: plain._id,
+    userId: plain.userId,
+    title: plain.title,
+    platform: plain.platform,
+    metric: plain.metric,
+    unit: metricDef?.unit ?? null,
+    metricDisplayName: metricDef?.displayName ?? plain.metric,
+    targetValue,
+    currentProgress,
+    remainingTarget: Math.max(0, targetValue - currentProgress),
+    percentage: computePercentage(currentProgress, targetValue),
+    baselineValue: plain.baselineValue ?? null,
+    startDate: plain.startDate,
+    deadline: plain.deadline,
+    timezone: plain.timezone,
+    status: plain.status,
+    completedAt: plain.completedAt ?? null,
+    deadlineInfo: buildDeadlineInfo(plain, now),
+    createdAt: plain.createdAt,
+    updatedAt: plain.updatedAt,
+  };
+};
+
+const extractSnapshotBaseline = (user, metricDef) => {
+  if (!metricDef?.requiresBaseline) return null;
+  const stats = user?.platformStats || {};
+  switch (metricDef.key) {
+    case "github_public_repos_delta":
+      return Number(stats.github?.publicRepos || 0);
+    case "leetcode_unique_solved_delta":
+      return Number(stats.leetcode?.totalSolved || 0);
+    case "leetcode_easy_solved_delta":
+      return Number(stats.leetcode?.easy || 0);
+    case "leetcode_medium_solved_delta":
+      return Number(stats.leetcode?.medium || 0);
+    case "leetcode_hard_solved_delta":
+      return Number(stats.leetcode?.hard || 0);
+    case "codeforces_unique_solved_delta":
+      return Number(stats.codeforces?.uniqueSolved || 0);
+    default:
+      return 0;
+  }
+};
+
+const ACTIVITY_FIELD_BY_PLATFORM = Object.freeze({
+  github: "githubCount",
+  leetcode: "leetcodeCount",
+  codeforces: "codeforcesCount",
+  tryhackme: "tryhackmeCount",
+});
+
+/**
+ * Hydrates initial verified GoalEvent rows for window-based Activity/contest metrics
+ * when a goal starts at/before existing synced Activity dates.
+ */
+const hydrateInitialEventsIfApplicable = async (user, goal) => {
+  const metricDef = getGoalMetric(goal.metric);
+  if (!metricDef) return null;
+
+  const startKey = toDateKeyInTimezone(goal.startDate, goal.timezone);
+  const endKey = toDateKeyInTimezone(goal.deadline, goal.timezone);
+
+  if (
+    metricDef.calculationMode === "activity_active_days" ||
+    metricDef.calculationMode === "activity_sum"
+  ) {
+    const field = ACTIVITY_FIELD_BY_PLATFORM[goal.platform];
+    if (!field) return null;
+
+    const activityDocs = await Activity.find({
+      userId: user._id,
+      date: { $gte: startKey, $lte: endKey },
+      [field]: { $gt: 0 },
+    })
+      .select(`date ${field}`)
+      .lean();
+
+    if (!activityDocs.length) return null;
+
+    const events = activityDocs.map((doc) => ({
+      sourceEventId: `act:${goal.platform}:${doc.date}`,
+      eventDate: doc.date,
+      contribution:
+        metricDef.calculationMode === "activity_active_days"
+          ? 1
+          : Number(doc[field] || 0),
+      metadata: {
+        source: "activity",
+        utcDate: doc.date,
+        count: Number(doc[field] || 0),
+      },
+    }));
+
+    return recordVerifiedGoalEvents(user._id, goal._id, events);
+  }
+
+  if (metricDef.calculationMode === "contest_history_count") {
+    const startSec = Math.floor(new Date(goal.startDate).getTime() / 1000);
+    const endSec = Math.floor(new Date(goal.deadline).getTime() / 1000);
+
+    if (goal.platform === "codeforces") {
+      const cfProfile = await CodeforcesProfile.findOne({ userId: user._id })
+        .select("ratingHistory")
+        .lean();
+      const contests = (cfProfile?.ratingHistory || []).filter(
+        (c) =>
+          typeof c?.ratingUpdateTimeSeconds === "number" &&
+          c.ratingUpdateTimeSeconds >= startSec &&
+          c.ratingUpdateTimeSeconds <= endSec
+      );
+      if (!contests.length) return null;
+      return recordVerifiedGoalEvents(
+        user._id,
+        goal._id,
+        contests.map((c) => ({
+          sourceEventId: `cf:contest:${c.contestId}`,
+          occurredAt: new Date(c.ratingUpdateTimeSeconds * 1000),
+          contribution: 1,
+          metadata: { contestId: c.contestId, newRating: c.newRating },
+        }))
+      );
+    }
+  }
+
+  return null;
+};
+
+const expirePastDueActiveGoalsForUser = async (userId, now = new Date()) => {
+  const expiredCandidates = await UserGoal.find({
+    userId,
+    deletedAt: null,
+    status: "active",
+    deadline: { $lt: now },
+  })
+    .select("_id currentProgress targetValue")
+    .lean();
+
+  const toFailIds = expiredCandidates
+    .filter((g) => Number(g.currentProgress || 0) < Number(g.targetValue || 0))
+    .map((g) => g._id);
+
+  if (toFailIds.length > 0) {
+    await UserGoal.updateMany(
+      { _id: { $in: toFailIds }, status: "active", deletedAt: null },
+      { $set: { status: "failed" } }
+    );
+  }
+};
+
+// ─── Service API methods ──────────────────────────────────────────────────────
+
+export const listAvailableMetrics = (user) => {
+  return getAvailableMetricsForUser(user).map((entry) => ({
+    key: entry.key,
+    metricKey: entry.key,
+    platform: entry.platform,
+    displayName: entry.displayName,
+    description: entry.description,
+    unit: entry.unit,
+    suggestedRange: {
+      min: entry.minTarget,
+      max: entry.maxTarget,
+    },
+    requiresBaseline: entry.requiresBaseline,
+    supportsBackdatedStart: entry.supportsBackdatedStart,
+  }));
+};
+
+export const createGoalForUser = async (user, payload = {}) => {
+  const rawTitle = typeof payload.title === "string" ? payload.title.trim() : "";
+  const platform = typeof payload.platform === "string" ? payload.platform.trim() : "";
+  const metric = typeof payload.metric === "string" ? payload.metric.trim() : "";
+  const timezone =
+    payload.timezone !== undefined && payload.timezone !== null && String(payload.timezone).trim()
+      ? String(payload.timezone).trim()
+      : "UTC";
+
+  if (rawTitle.length < 2 || rawTitle.length > 120) {
+    throw createHttpError(400, "Goal title must be between 2 and 120 characters.");
+  }
+
+  if (!GOAL_PLATFORMS.includes(platform)) {
+    throw createHttpError(400, `Invalid or unsupported platform "${platform}".`);
+  }
+
+  const metricDef = getGoalMetric(metric);
+  if (!metricDef || !metricDef.supported) {
+    throw createHttpError(400, `Goal metric "${metric}" is not supported.`);
+  }
+
+  if (metricDef.platform !== platform) {
+    throw createHttpError(
+      400,
+      `Metric "${metric}" belongs to "${metricDef.platform}", not "${platform}".`
+    );
+  }
+
+  if (!isUserConnectedToPlatform(user, platform)) {
+    throw createHttpError(
+      400,
+      `Platform "${platform}" is not connected to your account. Connect it in Settings first.`
+    );
+  }
+
+  if (!isValidIanaTimezone(timezone)) {
+    throw createHttpError(400, `Invalid IANA timezone "${timezone}".`);
+  }
+
+  const targetValue = Number(payload.targetValue);
+  const targetValidation = validateGoalMetricTarget(platform, metric, targetValue);
+  if (!targetValidation.valid) {
+    throw createHttpError(400, targetValidation.reason);
+  }
+
+  const startDate = parseGoalDateBoundary(payload.startDate, timezone, "start");
+  if (!startDate) {
+    throw createHttpError(400, "Invalid startDate. Provide a valid YYYY-MM-DD or ISO date.");
+  }
+
+  const deadline = parseGoalDateBoundary(payload.deadline, timezone, "end");
+  if (!deadline) {
+    throw createHttpError(400, "Invalid deadline. Provide a valid YYYY-MM-DD or ISO date.");
+  }
+
+  if (deadline.getTime() <= startDate.getTime()) {
+    throw createHttpError(400, "deadline must be after startDate.");
+  }
+
+  const now = new Date();
+  if (deadline.getTime() <= now.getTime()) {
+    throw createHttpError(400, "deadline must be in the future.");
+  }
+
+  if (!metricDef.supportsBackdatedStart) {
+    const startKey = toDateKeyInTimezone(startDate, timezone);
+    const todayKey = toDateKeyInTimezone(now, timezone);
+    if (startKey < todayKey) {
+      throw createHttpError(
+        400,
+        `Metric "${metric}" tracks incremental snapshots from goal creation and cannot have a backdated startDate (${startKey} < ${todayKey}).`
+      );
+    }
+  }
+
+  const existingDuplicate = await UserGoal.findOne({
+    userId: user._id,
+    platform,
+    metric,
+    status: "active",
+    deletedAt: null,
+  }).lean();
+
+  if (existingDuplicate) {
+    throw createHttpError(
+      409,
+      `You already have an active goal tracking "${metricDef.displayName}". Complete, cancel, or edit it instead.`
+    );
+  }
+
+  const baselineValue = extractSnapshotBaseline(user, metricDef);
+
+  const created = await UserGoal.create({
+    userId: user._id,
+    title: rawTitle,
+    platform,
+    metric,
+    targetValue,
+    startDate,
+    deadline,
+    timezone,
+    status: "active",
+    currentProgress: 0,
+    completedAt: null,
+    baselineValue,
+    deletedAt: null,
+  });
+
+  await hydrateInitialEventsIfApplicable(user, created).catch((err) => {
+    console.warn(`[Goals] initial hydration warning for ${created._id}:`, err.message);
+  });
+
+  const refreshed = await UserGoal.findOne({
+    _id: created._id,
+    userId: user._id,
+    deletedAt: null,
+  }).lean();
+
+  return formatGoalResponse(refreshed || created, now);
+};
+
+export const listGoalsForUser = async (user, filters = {}) => {
+  const filterQuery = {
+    userId: user._id,
+    deletedAt: null,
+  };
+
+  if (filters.status !== undefined && filters.status !== "") {
+    if (!GOAL_STATUSES.includes(filters.status)) {
+      throw createHttpError(400, `Invalid status filter "${filters.status}".`);
+    }
+    filterQuery.status = filters.status;
+  }
+
+  if (filters.platform !== undefined && filters.platform !== "") {
+    if (!GOAL_PLATFORMS.includes(filters.platform)) {
+      throw createHttpError(400, `Invalid platform filter "${filters.platform}".`);
+    }
+    filterQuery.platform = filters.platform;
+  }
+
+  const now = new Date();
+  await expirePastDueActiveGoalsForUser(user._id, now);
+
+  const visible = await UserGoal.find(filterQuery).sort({ createdAt: -1 }).lean();
+
+  visible.sort((a, b) => {
+    const rankDiff =
+      (STATUS_SORT_ORDER[a.status] ?? 99) - (STATUS_SORT_ORDER[b.status] ?? 99);
+    if (rankDiff !== 0) return rankDiff;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  return visible.map((g) => formatGoalResponse(g, now));
+};
+
+export const getGoalDetailsForUser = async (user, goalId) => {
+  const goalObjId = assertValidObjectId(goalId);
+  const now = new Date();
+  await expirePastDueActiveGoalsForUser(user._id, now);
+
+  const goal = await UserGoal.findOne({
+    _id: goalObjId,
+    userId: user._id,
+    deletedAt: null,
+  }).lean();
+
+  if (!goal) {
+    throw createHttpError(404, "Goal not found.");
+  }
+
+  const [progressHistory, eventsCount] = await Promise.all([
+    getOwnedGoalProgressHistory(user._id, goalObjId),
+    GoalEvent.countDocuments({ userId: user._id, goalId: goalObjId }),
+  ]);
+
+  const formatted = formatGoalResponse(goal, now);
+
+  return {
+    goal: formatted,
+    progress: {
+      currentProgress: formatted.currentProgress,
+      targetValue: formatted.targetValue,
+      remainingTarget: formatted.remainingTarget,
+      percentage: formatted.percentage,
+      status: formatted.status,
+      completedAt: formatted.completedAt,
+      eventsCount,
+    },
+    deadlineInfo: formatted.deadlineInfo,
+    progressHistory,
+  };
+};
+
+export const updateGoalForUser = async (user, goalId, updates = {}) => {
+  const goalObjId = assertValidObjectId(goalId);
+
+  return runWithTransactionIfSupported(async (session) => {
+    const goal = await UserGoal.findOne({
+      _id: goalObjId,
+      userId: user._id,
+      deletedAt: null,
+    }).session(session);
+
+    if (!goal) {
+      throw createHttpError(404, "Goal not found.");
+    }
+
+    if (goal.status === "cancelled" || goal.status === "failed") {
+      throw createHttpError(400, `Cannot update a ${goal.status} goal.`);
+    }
+
+    const wantsPlatformChange =
+      updates.platform !== undefined && updates.platform !== goal.platform;
+    const wantsMetricChange =
+      updates.metric !== undefined && updates.metric !== goal.metric;
+
+    if (wantsPlatformChange || wantsMetricChange) {
+      const recordedEvents = await GoalEvent.countDocuments({
+        userId: user._id,
+        goalId: goalObjId,
+      }).session(session);
+
+      if (recordedEvents > 0) {
+        throw createHttpError(
+          400,
+          "Cannot change platform or metric after verified events have been recorded."
+        );
+      }
+      if (goal.status !== "active") {
+        throw createHttpError(400, "Cannot change platform or metric on a completed goal.");
+      }
+
+      const nextPlatform = updates.platform ?? goal.platform;
+      const nextMetric = updates.metric ?? goal.metric;
+      if (!GOAL_PLATFORMS.includes(nextPlatform)) {
+        throw createHttpError(400, `Invalid platform "${nextPlatform}".`);
+      }
+      const nextMetricDef = getGoalMetric(nextMetric);
+      if (!nextMetricDef || !nextMetricDef.supported) {
+        throw createHttpError(400, `Goal metric "${nextMetric}" is not supported.`);
+      }
+      if (nextMetricDef.platform !== nextPlatform) {
+        throw createHttpError(
+          400,
+          `Metric "${nextMetric}" belongs to "${nextMetricDef.platform}", not "${nextPlatform}".`
+        );
+      }
+      if (!isUserConnectedToPlatform(user, nextPlatform)) {
+        throw createHttpError(
+          400,
+          `Platform "${nextPlatform}" is not connected to your account.`
+        );
+      }
+
+      const dup = await UserGoal.findOne({
+        _id: { $ne: goalObjId },
+        userId: user._id,
+        platform: nextPlatform,
+        metric: nextMetric,
+        status: "active",
+        deletedAt: null,
+      })
+        .session(session)
+        .lean();
+      if (dup) {
+        throw createHttpError(
+          409,
+          `You already have an active goal tracking "${nextMetricDef.displayName}".`
+        );
+      }
+
+      goal.platform = nextPlatform;
+      goal.metric = nextMetric;
+      goal.baselineValue = extractSnapshotBaseline(user, nextMetricDef);
+    }
+
+    if (goal.status === "completed") {
+      if (updates.targetValue !== undefined || updates.deadline !== undefined) {
+        throw createHttpError(400, "Cannot modify targetValue or deadline on a completed goal.");
+      }
+    }
+
+    if (updates.title !== undefined) {
+      const nextTitle = typeof updates.title === "string" ? updates.title.trim() : "";
+      if (nextTitle.length < 2 || nextTitle.length > 120) {
+        throw createHttpError(400, "Goal title must be between 2 and 120 characters.");
+      }
+      goal.title = nextTitle;
+    }
+
+    if (updates.targetValue !== undefined) {
+      const nextTarget = Number(updates.targetValue);
+      const check = validateGoalMetricTarget(goal.platform, goal.metric, nextTarget);
+      if (!check.valid) {
+        throw createHttpError(400, check.reason);
+      }
+      goal.targetValue = nextTarget;
+    }
+
+    if (updates.deadline !== undefined) {
+      const nextDeadline = parseGoalDateBoundary(updates.deadline, goal.timezone, "end");
+      if (!nextDeadline) {
+        throw createHttpError(400, "Invalid deadline. Provide a valid YYYY-MM-DD or ISO date.");
+      }
+      if (nextDeadline.getTime() <= new Date(goal.startDate).getTime()) {
+        throw createHttpError(400, "deadline must be after startDate.");
+      }
+      if (nextDeadline.getTime() <= Date.now()) {
+        throw createHttpError(400, "deadline must be in the future.");
+      }
+      goal.deadline = nextDeadline;
+    }
+
+    if (goal.status === "active" && goal.currentProgress >= goal.targetValue) {
+      goal.status = "completed";
+      goal.completedAt = goal.completedAt || new Date();
+    }
+
+    await goal.save(session ? { session } : {});
+
+    // Keep latest GoalProgress target/percentage consistent if targetValue changed
+    if (updates.targetValue !== undefined) {
+      const todayKey = toDateKeyInTimezone(new Date(), goal.timezone);
+      await GoalProgress.findOneAndUpdate(
+        { userId: user._id, goalId: goalObjId, date: todayKey },
+        {
+          $set: {
+            userId: user._id,
+            progressValue: goal.currentProgress,
+            targetValue: goal.targetValue,
+            percentage: computePercentage(goal.currentProgress, goal.targetValue),
+          },
+        },
+        { upsert: true, runValidators: true, ...(session && { session }) }
+      );
+    }
+
+    return formatGoalResponse(goal);
+  });
+};
+
+export const cancelGoalForUser = async (user, goalId) => {
+  const goalObjId = assertValidObjectId(goalId);
+  const goal = await UserGoal.findOne({
+    _id: goalObjId,
+    userId: user._id,
+    deletedAt: null,
+  });
+
+  if (!goal) {
+    throw createHttpError(404, "Goal not found.");
+  }
+
+  if (goal.status !== "active") {
+    throw createHttpError(400, `Only active goals can be cancelled (current status: ${goal.status}).`);
+  }
+
+  goal.status = "cancelled";
+  await goal.save();
+
+  return formatGoalResponse(goal);
+};
+
+/**
+ * Safely soft-deletes a goal so audit/event records (GoalEvent, GoalProgress, Activity)
+ * stay intact without breaking historical reporting or foreign-key integrity.
+ */
+export const deleteGoalForUser = async (user, goalId) => {
+  const goalObjId = assertValidObjectId(goalId);
+  const goal = await UserGoal.findOne({
+    _id: goalObjId,
+    userId: user._id,
+    deletedAt: null,
+  });
+
+  if (!goal) {
+    throw createHttpError(404, "Goal not found.");
+  }
+
+  goal.deletedAt = new Date();
+  if (goal.status === "active") {
+    goal.status = "cancelled";
+  }
+  await goal.save();
+
+  return {
+    deleted: true,
+    goalId: goal._id,
+    auditPreserved: true,
+  };
+};
