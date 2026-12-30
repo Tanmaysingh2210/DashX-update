@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import {
   cancelGoal,
   deleteGoal,
   fetchAvailableGoalMetrics,
   fetchGoals,
+  getCachedAvailableGoalMetrics,
+  getGoalPlatformCacheKey,
 } from "../api/goals";
 import GoalCreateModal from "../components/GoalCreateModal";
 import GoalDetailsModal from "../components/GoalDetailsModal";
@@ -33,10 +36,19 @@ const SECTION_META = [
 ];
 
 const Goals = () => {
+  const { user } = useAuth();
+  const goalCacheKey = getGoalPlatformCacheKey(user);
   const [goals, setGoals] = useState([]);
   const [knownPlatforms, setKnownPlatforms] = useState([]);
-  const [catalogue, setCatalogue] = useState(null);
-  const [verifiableCount, setVerifiableCount] = useState(null);
+  const [catalogue, setCatalogue] = useState(() =>
+    getCachedAvailableGoalMetrics(goalCacheKey)
+  );
+  const [verifiableCount, setVerifiableCount] = useState(() => {
+    const cached = getCachedAvailableGoalMetrics(goalCacheKey);
+    return cached?.connectedPlatforms
+      ? cached.connectedPlatforms.filter((p) => p.verifiable).length
+      : null;
+  });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -70,7 +82,7 @@ const Goals = () => {
 
   useEffect(() => {
     let active = true;
-    fetchAvailableGoalMetrics()
+    fetchAvailableGoalMetrics({ cacheKey: goalCacheKey })
       .then((data) => {
         if (!active) return;
         setCatalogue(data);
@@ -85,7 +97,7 @@ const Goals = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [goalCacheKey]);
 
   useEffect(() => {
     let active = true;

@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchAvailableGoalMetrics, fetchGoals } from "../api/goals";
+import { useAuth } from "../context/AuthContext";
+import {
+  fetchAvailableGoalMetrics,
+  fetchGoals,
+  getGoalPlatformCacheKey,
+} from "../api/goals";
 import { ArrowRightIcon, TargetIcon } from "./Icons";
 import {
   formatShortDateKey,
@@ -12,6 +17,8 @@ import "./MyGoalsWidget.css";
 const MAX_WIDGET_GOALS = 3;
 
 const MyGoalsWidget = ({ onCreateGoal, onSelectGoal, refreshKey = 0 }) => {
+  const { user } = useAuth();
+  const cacheKey = getGoalPlatformCacheKey(user);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeGoals, setActiveGoals] = useState([]);
@@ -22,7 +29,7 @@ const MyGoalsWidget = ({ onCreateGoal, onSelectGoal, refreshKey = 0 }) => {
     let active = true;
     Promise.all([
       fetchGoals({ status: "active" }),
-      fetchAvailableGoalMetrics().catch(() => null),
+      fetchAvailableGoalMetrics({ cacheKey }).catch(() => null),
     ])
       .then(([goalsList, catalogue]) => {
         if (!active) return;
@@ -45,7 +52,7 @@ const MyGoalsWidget = ({ onCreateGoal, onSelectGoal, refreshKey = 0 }) => {
     return () => {
       active = false;
     };
-  }, [refreshKey, retryNonce]);
+  }, [refreshKey, retryNonce, cacheKey]);
 
   const prioritizedGoals = useMemo(() => {
     return [...activeGoals]

@@ -4,12 +4,61 @@ import api from "./axios";
  * Goal API helpers backed by DashX's authenticated Axios client.
  */
 
-export const fetchAvailableGoalMetrics = async () => {
-  const { data } = await api.get("/api/goals/available-metrics");
-  return {
-    metrics: data.metrics || [],
-    connectedPlatforms: data.connectedPlatforms || [],
-  };
+let cachedCatalogue = null;
+let cachedCatalogueKey = null;
+let inFlightCataloguePromise = null;
+let inFlightCatalogueKey = null;
+
+export const getGoalPlatformCacheKey = (user) => {
+  if (!user) return "";
+  return [
+    user._id || user.id || "",
+    user.githubUsername || "",
+    user.leetcodeUsername || "",
+    user.codeforcesHandle || "",
+    user.tryhackmeUsername || "",
+    user.tryhackmeUserId || "",
+  ].join("|");
+};
+
+export const getCachedAvailableGoalMetrics = (cacheKey = "") => {
+  if (!cachedCatalogue) return null;
+  if (cacheKey && cachedCatalogueKey && cachedCatalogueKey !== cacheKey) {
+    return null;
+  }
+  return cachedCatalogue;
+};
+
+export const fetchAvailableGoalMetrics = async ({ cacheKey = "", force = false } = {}) => {
+  if (!force) {
+    const existing = getCachedAvailableGoalMetrics(cacheKey);
+    if (existing) return existing;
+    if (inFlightCataloguePromise && inFlightCatalogueKey === cacheKey) {
+      return inFlightCataloguePromise;
+    }
+  }
+
+  const reqPromise = api
+    .get("/api/goals/available-metrics")
+    .then(({ data }) => {
+      const result = {
+        metrics: data.metrics || [],
+        connectedPlatforms: data.connectedPlatforms || [],
+      };
+      cachedCatalogue = result;
+      cachedCatalogueKey = cacheKey || null;
+      return result;
+    })
+    .finally(() => {
+      if (inFlightCataloguePromise === reqPromise) {
+        inFlightCataloguePromise = null;
+        inFlightCatalogueKey = null;
+      }
+    });
+
+  inFlightCataloguePromise = reqPromise;
+  inFlightCatalogueKey = cacheKey;
+  return reqPromise;
 };
 
 export const fetchGoals = async (filters = {}) => {

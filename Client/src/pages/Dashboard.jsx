@@ -19,6 +19,10 @@ import {
 import GoalCreateModal from "../components/GoalCreateModal";
 import GoalDetailsModal from "../components/GoalDetailsModal";
 import MyGoalsWidget from "../components/MyGoalsWidget";
+import {
+  fetchAvailableGoalMetrics,
+  getGoalPlatformCacheKey,
+} from "../api/goals";
 import "./Dashboard.css";
 import { ShareIcon } from "../assets/Icons";
 import ConnectPlatformsBanner from "../components/ConnectPlatformsBanner";
@@ -86,6 +90,13 @@ const Dashboard = () => {
   useEffect(() => {
     trackPageView();
   }, []);
+
+  const goalCacheKey = getGoalPlatformCacheKey(user);
+
+  useEffect(() => {
+    if (!goalCacheKey) return;
+    fetchAvailableGoalMetrics({ cacheKey: goalCacheKey }).catch(() => {});
+  }, [goalCacheKey]);
 
   useEffect(() => {
     if (user?.codeforcesHandle) {

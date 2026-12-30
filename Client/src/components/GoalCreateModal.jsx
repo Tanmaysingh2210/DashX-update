@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { createGoal, fetchAvailableGoalMetrics } from "../api/goals";
+import {
+  createGoal,
+  fetchAvailableGoalMetrics,
+  getCachedAvailableGoalMetrics,
+  getGoalPlatformCacheKey,
+} from "../api/goals";
 import {
   ArrowRightIcon,
   CalendarIcon,
@@ -111,9 +116,12 @@ const GoalCreateModalContent = ({ onClose, onCreated, initialCatalogue = null })
   const navigate = useNavigate();
   const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
-  const hasInitialCatalogue = Boolean(
+  const cacheKey = getGoalPlatformCacheKey(user);
+  const resolvedInitialCatalogue =
     initialCatalogue?.metrics && initialCatalogue?.connectedPlatforms
-  );
+      ? initialCatalogue
+      : getCachedAvailableGoalMetrics(cacheKey);
+  const hasInitialCatalogue = Boolean(resolvedInitialCatalogue);
 
   const detectedTimezone = useMemo(() => {
     const saved = user?.timezone;
@@ -132,9 +140,9 @@ const GoalCreateModalContent = ({ onClose, onCreated, initialCatalogue = null })
   const [step, setStep] = useState(1);
   const [loadingCatalogue, setLoadingCatalogue] = useState(!hasInitialCatalogue);
   const [catalogueError, setCatalogueError] = useState(null);
-  const [metrics, setMetrics] = useState(() => initialCatalogue?.metrics || []);
+  const [metrics, setMetrics] = useState(() => resolvedInitialCatalogue?.metrics || []);
   const [connectedPlatforms, setConnectedPlatforms] = useState(
-    () => initialCatalogue?.connectedPlatforms || []
+    () => resolvedInitialCatalogue?.connectedPlatforms || []
   );
 
   // Form state initialized cleanly on modal mount
@@ -158,7 +166,7 @@ const GoalCreateModalContent = ({ onClose, onCreated, initialCatalogue = null })
     setLoadingCatalogue(true);
     setCatalogueError(null);
     try {
-      const data = await fetchAvailableGoalMetrics();
+      const data = await fetchAvailableGoalMetrics({ cacheKey, force: true });
       setMetrics(data.metrics);
       setConnectedPlatforms(data.connectedPlatforms);
     } catch (err) {
@@ -173,7 +181,7 @@ const GoalCreateModalContent = ({ onClose, onCreated, initialCatalogue = null })
   useEffect(() => {
     if (hasInitialCatalogue) return;
     let active = true;
-    fetchAvailableGoalMetrics()
+    fetchAvailableGoalMetrics({ cacheKey })
       .then((data) => {
         if (!active) return;
         setMetrics(data.metrics);
@@ -192,7 +200,7 @@ const GoalCreateModalContent = ({ onClose, onCreated, initialCatalogue = null })
     return () => {
       active = false;
     };
-  }, [hasInitialCatalogue]);
+  }, [hasInitialCatalogue, cacheKey]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
