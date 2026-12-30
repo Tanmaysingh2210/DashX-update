@@ -121,6 +121,7 @@
 
 html {
   color-scheme: dark;
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -418,6 +419,16 @@ h4 {
 
   to {
     opacity: 1;
+  }
+}
+
+@keyframes skeletonPulse {
+  from {
+    opacity: 0.45;
+  }
+
+  to {
+    opacity: 0.85;
   }
 }
 

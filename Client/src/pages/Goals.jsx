@@ -34,8 +34,11 @@ const SECTION_META = [
 
 const Goals = () => {
   const [goals, setGoals] = useState([]);
+  const [knownPlatforms, setKnownPlatforms] = useState([]);
+  const [catalogue, setCatalogue] = useState(null);
   const [verifiableCount, setVerifiableCount] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
 
@@ -46,7 +49,7 @@ const Goals = () => {
   const [busyGoalId, setBusyGoalId] = useState(null);
 
   const refreshGoals = useCallback(async () => {
-    setLoading(true);
+    setRefreshing(true);
     setError(null);
     try {
       const list = await fetchGoals({
@@ -54,27 +57,45 @@ const Goals = () => {
         platform: platformFilter,
       });
       setGoals(list);
+      setKnownPlatforms((prev) =>
+        Array.from(new Set([...prev, ...list.map((g) => g.platform)]))
+      );
     } catch (err) {
       setError(err.response?.data?.message || "Could not load goals.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [statusFilter, platformFilter]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      fetchGoals({ status: statusFilter, platform: platformFilter }),
-      fetchAvailableGoalMetrics().catch(() => null),
-    ])
-      .then(([list, catalogue]) => {
+    fetchAvailableGoalMetrics()
+      .then((data) => {
         if (!active) return;
-        setGoals(list);
-        if (catalogue?.connectedPlatforms) {
+        setCatalogue(data);
+        if (data?.connectedPlatforms) {
           setVerifiableCount(
-            catalogue.connectedPlatforms.filter((p) => p.verifiable).length
+            data.connectedPlatforms.filter((p) => p.verifiable).length
           );
         }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchGoals({ status: statusFilter, platform: platformFilter })
+      .then((list) => {
+        if (!active) return;
+        setGoals(list);
+        setKnownPlatforms((prev) =>
+          Array.from(new Set([...prev, ...list.map((g) => g.platform)]))
+        );
         setError(null);
       })
       .catch((err) => {
@@ -82,7 +103,10 @@ const Goals = () => {
         setError(err.response?.data?.message || "Could not load goals.");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       });
 
     return () => {
@@ -90,10 +114,18 @@ const Goals = () => {
     };
   }, [statusFilter, platformFilter]);
 
-  const availablePlatformsInList = useMemo(
-    () => Array.from(new Set(goals.map((g) => g.platform))),
-    [goals]
+  const handleCloseCreate = useCallback(() => setIsCreateOpen(false), []);
+  const handleCloseDetails = useCallback(() => setSelectedGoalId(null), []);
+  const handleDismissError = useCallback(() => setError(null), []);
+  const handleDetailsUpdated = useCallback(
+    (msg) => {
+      if (msg) setSuccessMsg(msg);
+      refreshGoals();
+    },
+    [refreshGoals]
   );
+
+  const availablePlatformsInList = knownPlatforms;
 
   const sections = useMemo(() => {
     const visibleSections = statusFilter
@@ -150,87 +182,88 @@ const Goals = () => {
   const noConnectedPlatforms = verifiableCount === 0;
 
   return (
-    <div className="page goals-page fade-in">
-      <div className="goals-page__header">
-        <div>
-          <h1 className="headline-lg">Custom goals</h1>
-          <p className="body-md">
-            Measurable engineering milestones verified automatically from your connected platforms.
-          </p>
-        </div>
+    <>
+      <div className="page goals-page">
+        <div className="goals-page__header">
+          <div>
+            <h1 className="headline-lg">Custom goals</h1>
+            <p className="body-md">
+              Measurable engineering milestones verified automatically from your connected platforms.
+            </p>
+          </div>
 
-        <button
-          type="button"
-          className="btn btn--primary"
-          onClick={() => setIsCreateOpen(true)}
-        >
-          <TargetIcon width={16} height={16} /> New goal
-        </button>
-      </div>
-
-      <ErrorToast message={error} onDismiss={() => setError(null)} duration={5000} />
-
-      {successMsg && (
-        <div className="goal-alert goal-alert--success" role="status">
-          <span>{successMsg}</span>
           <button
             type="button"
-            className="btn btn--ghost"
-            onClick={() => setSuccessMsg(null)}
+            className="btn btn--primary"
+            onClick={() => setIsCreateOpen(true)}
           >
-            Dismiss
+            <TargetIcon width={16} height={16} /> New goal
           </button>
         </div>
-      )}
 
-      {/* Filters */}
-      <div className="goals-filters">
-        <div className="goals-filter-group" role="tablist" aria-label="Filter goals by status">
-          {STATUS_FILTERS.map((tab) => (
-            <button
-              key={tab.key || "all"}
-              type="button"
-              role="tab"
-              aria-selected={statusFilter === tab.key}
-              className={`goals-filter-btn ${statusFilter === tab.key ? "is-active" : ""}`}
-              onClick={() => {
-                if (statusFilter !== tab.key) setLoading(true);
-                setStatusFilter(tab.key);
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <ErrorToast message={error} onDismiss={handleDismissError} duration={5000} />
 
-        {availablePlatformsInList.length > 0 && (
-          <div className="goals-filter-group" aria-label="Filter goals by platform">
+        {successMsg && (
+          <div className="goal-alert goal-alert--success" role="status">
+            <span>{successMsg}</span>
             <button
               type="button"
-              className={`goals-filter-btn ${platformFilter === "" ? "is-active" : ""}`}
-              onClick={() => {
-                if (platformFilter !== "") setLoading(true);
-                setPlatformFilter("");
-              }}
+              className="btn btn--ghost"
+              onClick={() => setSuccessMsg(null)}
             >
-              All platforms
+              Dismiss
             </button>
-            {availablePlatformsInList.map((plat) => (
+          </div>
+        )}
+
+        {/* Filters */}
+        <div className="goals-filters">
+          <div className="goals-filter-group" role="tablist" aria-label="Filter goals by status">
+            {STATUS_FILTERS.map((tab) => (
               <button
-                key={plat}
+                key={tab.key || "all"}
                 type="button"
-                className={`goals-filter-btn ${platformFilter === plat ? "is-active" : ""}`}
+                role="tab"
+                aria-selected={statusFilter === tab.key}
+                className={`goals-filter-btn ${statusFilter === tab.key ? "is-active" : ""}`}
                 onClick={() => {
-                  if (platformFilter !== plat) setLoading(true);
-                  setPlatformFilter(plat);
+                  if (statusFilter !== tab.key) setRefreshing(true);
+                  setStatusFilter(tab.key);
                 }}
               >
-                {getPlatformMeta(plat).name}
+                {tab.label}
               </button>
             ))}
           </div>
-        )}
-      </div>
+
+          {availablePlatformsInList.length > 0 && (
+            <div className="goals-filter-group" aria-label="Filter goals by platform">
+              <button
+                type="button"
+                className={`goals-filter-btn ${platformFilter === "" ? "is-active" : ""}`}
+                onClick={() => {
+                  if (platformFilter !== "") setRefreshing(true);
+                  setPlatformFilter("");
+                }}
+              >
+                All platforms
+              </button>
+              {availablePlatformsInList.map((plat) => (
+                <button
+                  key={plat}
+                  type="button"
+                  className={`goals-filter-btn ${platformFilter === plat ? "is-active" : ""}`}
+                  onClick={() => {
+                    if (platformFilter !== plat) setRefreshing(true);
+                    setPlatformFilter(plat);
+                  }}
+                >
+                  {getPlatformMeta(plat).name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
       {loading ? (
         <div className="goals-grid" role="status" aria-label="Loading goals">
@@ -293,7 +326,7 @@ const Goals = () => {
           </button>
         </div>
       ) : (
-        <div className="goals-sections">
+        <div className={`goals-sections ${refreshing ? "is-refreshing" : ""}`}>
           {sections.map((section) => (
             <section key={section.status} className="goals-section">
               <div className="goals-section__header">
@@ -405,21 +438,21 @@ const Goals = () => {
         </div>
       )}
 
+      </div>
+
       <GoalCreateModal
         isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        onClose={handleCloseCreate}
         onCreated={handleGoalCreated}
+        initialCatalogue={catalogue}
       />
 
       <GoalDetailsModal
         goalId={selectedGoalId}
-        onClose={() => setSelectedGoalId(null)}
-        onUpdated={(msg) => {
-          if (msg) setSuccessMsg(msg);
-          refreshGoals();
-        }}
+        onClose={handleCloseDetails}
+        onUpdated={handleDetailsUpdated}
       />
-    </div>
+    </>
   );
 };
 

@@ -337,7 +337,8 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="page dashboard fade-in">
+    <>
+      <div className="page dashboard fade-in">
       <div className="dashboard__header">
         <div>
           <h1 className="headline-lg">Welcome back, {user?.githubUsername}</h1>
@@ -679,6 +680,8 @@ const Dashboard = () => {
         </>
       )}
 
+      </div>
+
       <GoalCreateModal
         isOpen={goalModalOpen}
         onClose={() => setGoalModalOpen(false)}
@@ -690,7 +693,7 @@ const Dashboard = () => {
         onClose={() => setSelectedGoalId(null)}
         onUpdated={() => setGoalsRefreshKey((k) => k + 1)}
       />
-    </div>
+    </>
   );
 };
 

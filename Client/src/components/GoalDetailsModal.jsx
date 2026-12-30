@@ -16,6 +16,8 @@ const GoalDetailsModal = ({ goalId, onClose, onUpdated }) => {
 
 const GoalDetailsContent = ({ goalId, onClose, onUpdated }) => {
   const dialogRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [details, setDetails] = useState(null);
@@ -44,13 +46,18 @@ const GoalDetailsContent = ({ goalId, onClose, onUpdated }) => {
   }, [goalId, reloadNonce]);
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+    busyRef.current = busy;
+  }, [onClose, busy]);
+
+  useEffect(() => {
     dialogRef.current?.focus();
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && !busy) onClose();
+      if (e.key === "Escape" && !busyRef.current) onCloseRef.current();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, busy]);
+  }, []);
 
   const handleCancel = async () => {
     setBusy(true);

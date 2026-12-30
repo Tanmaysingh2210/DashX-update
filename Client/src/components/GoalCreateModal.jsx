@@ -95,15 +95,25 @@ const buildPreviewSentence = (metric, targetValue, startDate, deadline) => {
   return `I want to ${phrase} between ${formatReadableDate(startDate)} and ${formatReadableDate(deadline)}.`;
 };
 
-const GoalCreateModal = ({ isOpen, onClose, onCreated }) => {
+const GoalCreateModal = ({ isOpen, onClose, onCreated, initialCatalogue = null }) => {
   if (!isOpen) return null;
-  return <GoalCreateModalContent onClose={onClose} onCreated={onCreated} />;
+  return (
+    <GoalCreateModalContent
+      onClose={onClose}
+      onCreated={onCreated}
+      initialCatalogue={initialCatalogue}
+    />
+  );
 };
 
-const GoalCreateModalContent = ({ onClose, onCreated }) => {
+const GoalCreateModalContent = ({ onClose, onCreated, initialCatalogue = null }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const dialogRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const hasInitialCatalogue = Boolean(
+    initialCatalogue?.metrics && initialCatalogue?.connectedPlatforms
+  );
 
   const detectedTimezone = useMemo(() => {
     const saved = user?.timezone;
@@ -120,10 +130,12 @@ const GoalCreateModalContent = ({ onClose, onCreated }) => {
   }, [detectedTimezone]);
 
   const [step, setStep] = useState(1);
-  const [loadingCatalogue, setLoadingCatalogue] = useState(true);
+  const [loadingCatalogue, setLoadingCatalogue] = useState(!hasInitialCatalogue);
   const [catalogueError, setCatalogueError] = useState(null);
-  const [metrics, setMetrics] = useState([]);
-  const [connectedPlatforms, setConnectedPlatforms] = useState([]);
+  const [metrics, setMetrics] = useState(() => initialCatalogue?.metrics || []);
+  const [connectedPlatforms, setConnectedPlatforms] = useState(
+    () => initialCatalogue?.connectedPlatforms || []
+  );
 
   // Form state initialized cleanly on modal mount
   const [selectedPlatform, setSelectedPlatform] = useState("");
@@ -140,6 +152,7 @@ const GoalCreateModalContent = ({ onClose, onCreated }) => {
   const [stepError, setStepError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const submittingRef = useRef(false);
 
   const loadCatalogue = async () => {
     setLoadingCatalogue(true);
@@ -158,6 +171,7 @@ const GoalCreateModalContent = ({ onClose, onCreated }) => {
   };
 
   useEffect(() => {
+    if (hasInitialCatalogue) return;
     let active = true;
     fetchAvailableGoalMetrics()
       .then((data) => {
@@ -178,19 +192,24 @@ const GoalCreateModalContent = ({ onClose, onCreated }) => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [hasInitialCatalogue]);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    submittingRef.current = submitting;
+  }, [onClose, submitting]);
 
   useEffect(() => {
     dialogRef.current?.focus();
 
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && !submitting) {
-        onClose();
+      if (e.key === "Escape" && !submittingRef.current) {
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, submitting]);
+  }, []);
 
   const verifiablePlatforms = useMemo(
     () => connectedPlatforms.filter((p) => p.verifiable),
