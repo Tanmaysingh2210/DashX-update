@@ -108,6 +108,51 @@
   gap: var(--space-4);
 }
 
+.goal-card-skeleton__top,
+.goal-card-skeleton__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.goal-card-skeleton__platform {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+}
+
+.goal-card-skeleton__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.goal-card-skeleton .skeleton-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.goal-card-skeleton .skeleton-pill {
+  width: 64px;
+  height: 24px;
+  border-radius: var(--radius-full);
+}
+
+.goal-card-skeleton__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.goal-card-skeleton__actions {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
 .goal-card--due-soon {
   border-color: rgba(255, 184, 103, 0.35);
 }

@@ -268,10 +268,27 @@ const Goals = () => {
       {loading ? (
         <div className="goals-grid" role="status" aria-label="Loading goals">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="card goal-card-skeleton">
-              <div className="skeleton-line skeleton-line--sm" />
-              <div className="skeleton-line skeleton-line--lg" />
-              <div className="skeleton-block" style={{ height: 56 }} />
+            <div key={i} className="card goal-card-skeleton" aria-hidden="true">
+              <div className="goal-card-skeleton__top">
+                <div className="goal-card-skeleton__platform">
+                  <div className="skeleton-icon" />
+                  <div className="goal-card-skeleton__meta">
+                    <div className="skeleton-line" style={{ height: 12, width: 72 }} />
+                    <div className="skeleton-line" style={{ height: 12, width: 120 }} />
+                  </div>
+                </div>
+                <div className="skeleton-pill" />
+              </div>
+              <div className="skeleton-line" style={{ height: 22, width: "68%" }} />
+              <div className="goal-card-skeleton__progress">
+                <div className="skeleton-line" style={{ height: 14, width: "42%" }} />
+                <div className="skeleton-block" style={{ height: 8, borderRadius: 9999 }} />
+                <div className="skeleton-line" style={{ height: 12, width: "58%" }} />
+              </div>
+              <div className="goal-card-skeleton__actions">
+                <div className="skeleton-line" style={{ height: 34, width: 108 }} />
+                <div className="skeleton-line" style={{ height: 34, width: 84 }} />
+              </div>
             </div>
           ))}
         </div>
