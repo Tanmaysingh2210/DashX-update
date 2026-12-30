@@ -412,28 +412,35 @@ const Activity = () => {
           <div className="card activity-page__breakdown fade-up" style={{ animationDelay: "480ms" }}>
             <h2 className="title-lg activity-page__section-title">Activity breakdown (last 30 days)</h2>
 
-            <div className={`breakdown ${hasTHM || hasCF ? 'breakdown--with-thm' : ''}`}>
-              <BreakdownBar label="GitHub activity" pct={data?.githubPct ?? 0} color="secondary" delay={520} />
-              {hasLC && (
-                <BreakdownBar label="LeetCode activity" pct={data?.leetcodePct ?? 0} color="tertiary" delay={580} />
-              )}
-              {hasTHM && (
-                <BreakdownBar label="TryHackMe activity" pct={data?.tryhackmePct ?? 0} color="danger" delay={610} />
-              )}
-              {hasCF && (
-                <BreakdownBar label="Codeforces activity" pct={data?.codeforcesPct ?? 0} color="primary" delay={630} />
-              )}
-              <BreakdownBar
-                label="Active days"
-                pct={data?.activeDaysPct ?? 0}
-                sublabel={`${data?.activeDays30 ?? 0} out of 30 days`}
-                color="primary"
-                delay={640}
-              />
-              <div className="breakdown__avg">
-                <span className="label-md">Daily average</span>
-                <p className="display breakdown__avg-value">{data?.dailyAvg ?? "0"}</p>
-                <span className="body-md">contributions / day</span>
+            <div className="breakdown">
+              <div className="breakdown__bars">
+                <BreakdownBar label="GitHub activity" pct={data?.githubPct ?? 0} color="secondary" delay={520} />
+                {hasLC && (
+                  <BreakdownBar label="LeetCode activity" pct={data?.leetcodePct ?? 0} color="tertiary" delay={580} />
+                )}
+                {hasTHM && (
+                  <BreakdownBar label="TryHackMe activity" pct={data?.tryhackmePct ?? 0} color="danger" delay={610} />
+                )}
+                {hasCF && (
+                  <BreakdownBar label="Codeforces activity" pct={data?.codeforcesPct ?? 0} color="primary" delay={630} />
+                )}
+              </div>
+
+              <div className="breakdown__summary">
+                <div className="breakdown__active-days">
+                  <BreakdownBar
+                    label="Active days"
+                    pct={data?.activeDaysPct ?? 0}
+                    sublabel={`${data?.activeDays30 ?? 0} out of 30 days`}
+                    color="primary"
+                    delay={640}
+                  />
+                </div>
+                <div className="breakdown__avg">
+                  <span className="label-md">Daily average</span>
+                  <p className="display breakdown__avg-value">{data?.dailyAvg ?? "0"}</p>
+                  <span className="body-md">contributions / day</span>
+                </div>
               </div>
             </div>
           </div>

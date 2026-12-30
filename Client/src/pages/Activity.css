@@ -206,26 +206,47 @@
 
 .breakdown {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-6);
   align-items: center;
 }
 
-/* When TryHackMe is connected, expand grid to fit 4 bars + avg */
-.breakdown--with-thm {
-  grid-template-columns: repeat(4, 1fr) auto;
+.breakdown__bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.breakdown__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--border-subtle);
+}
+
+.breakdown__active-days {
+  min-width: 175px;
 }
 
 .breakdown__row {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .breakdown__row-header {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: var(--space-3);
+}
+
+.breakdown__row-header .body-md,
+.breakdown__row-header .title-lg {
+  white-space: nowrap;
 }
 
 .breakdown__track {
@@ -269,6 +290,7 @@
   text-align: right;
   padding-left: var(--space-6);
   border-left: 1px solid var(--border-subtle);
+  white-space: nowrap;
 }
 
 .breakdown__avg-value {
@@ -278,6 +300,29 @@
 }
 
 /* ── responsive ── */
+
+@media (max-width: 1240px) {
+  .breakdown {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .breakdown__summary {
+    border-left: none;
+    padding-left: 0;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: var(--space-4);
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .breakdown__avg {
+    align-items: flex-start;
+    text-align: left;
+    border-left: none;
+    padding-left: 0;
+  }
+}
 
 @media (max-width: 1100px) {
   .activity-page__main {
@@ -289,23 +334,9 @@
   .activity-page__stats,
   .activity-page__stats--3,
   .activity-page__stats--4,
-  .activity-page__stats--5 {
+  .activity-page__stats--5,
+  .activity-page__stats--6 {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  .breakdown,
-  .breakdown--with-thm {
-    grid-template-columns: 1fr;
-    gap: var(--space-4);
-  }
-
-  .breakdown__avg {
-    align-items: flex-start;
-    text-align: left;
-    border-left: none;
-    padding-left: 0;
-    border-top: 1px solid var(--border-subtle);
-    padding-top: var(--space-4);
   }
 }
 
@@ -313,7 +344,14 @@
   .activity-page__stats,
   .activity-page__stats--3,
   .activity-page__stats--4,
-  .activity-page__stats--5 {
+  .activity-page__stats--5,
+  .activity-page__stats--6 {
     grid-template-columns: 1fr;
+  }
+
+  .breakdown__summary {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
   }
 }
