@@ -55,9 +55,12 @@ const formatDateRelative = (dateStr) => {
   const [y, m, d] = dateStr.split("-").map(Number);
   const dateUTC = new Date(Date.UTC(y, m - 1, d));
   const now = new Date();
-  const todayUTC = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const diffMs = todayUTC.getTime() - dateUTC.getTime();
+  const todayLocal = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const diffMs = todayLocal.getTime() - dateUTC.getTime();
   const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) {
+    return dateUTC.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  }
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
   return `${diffDays}d ago`;

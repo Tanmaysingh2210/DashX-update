@@ -23,10 +23,13 @@ const formatDate = (dateStr) => {
   // parse without Date() constructor to avoid timezone shift
   const [year, month, day] = dateStr.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  const today = new Date();
-  const todayUTC = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
-  const diffDays = Math.round((todayUTC - date) / (1000 * 60 * 60 * 24));
+  const now = new Date();
+  const todayLocal = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const diffDays = Math.round((todayLocal - date) / (1000 * 60 * 60 * 24));
 
+  if (diffDays < 0) {
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  }
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return `${diffDays} days ago`;
