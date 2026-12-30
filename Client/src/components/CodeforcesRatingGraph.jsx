@@ -29,21 +29,6 @@ const CodeforcesRatingGraph = ({
   const [seriesFilter, setSeriesFilter] = useState("all");
   const [dimensions, setDimensions] = useState({ width: 600, height: 240 });
 
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setDimensions({
-          width: entry.contentRect.width || 600,
-          height: 240,
-        });
-      }
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   const cfSeries = useMemo(
     () =>
       (ratingHistory || []).map((entry) => {
@@ -88,14 +73,33 @@ const CodeforcesRatingGraph = ({
 
   const hasCf = cfSeries.length > 0;
   const hasLc = lcSeries.length > 0;
+  const hasData = hasCf || hasLc;
 
   useEffect(() => {
-    if (seriesFilter === "codeforces" && !hasCf) setSeriesFilter("all");
-    if (seriesFilter === "leetcode" && !hasLc) setSeriesFilter("all");
-  }, [seriesFilter, hasCf, hasLc]);
+    if (!hasData) return;
+    const el = wrapRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const nextWidth = Math.round(entry.contentRect.width);
+        if (!nextWidth) continue;
+        setDimensions((prev) =>
+          prev.width === nextWidth ? prev : { width: nextWidth, height: 240 }
+        );
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasData]);
 
-  const showCf = hasCf && (seriesFilter === "all" || seriesFilter === "codeforces");
-  const showLc = hasLc && (seriesFilter === "all" || seriesFilter === "leetcode");
+  const activeFilter =
+    (seriesFilter === "codeforces" && !hasCf) ||
+    (seriesFilter === "leetcode" && !hasLc)
+      ? "all"
+      : seriesFilter;
+
+  const showCf = hasCf && (activeFilter === "all" || activeFilter === "codeforces");
+  const showLc = hasLc && (activeFilter === "all" || activeFilter === "leetcode");
 
   const visiblePoints = useMemo(() => {
     const combined = [];
@@ -239,21 +243,21 @@ const CodeforcesRatingGraph = ({
             <div className="cf-graph__filters" role="group" aria-label="Filter rating plot">
               <button
                 type="button"
-                className={`cf-graph__filter-btn ${seriesFilter === "all" ? "active" : ""}`}
+                className={`cf-graph__filter-btn ${activeFilter === "all" ? "active" : ""}`}
                 onClick={() => setSeriesFilter("all")}
               >
                 Both
               </button>
               <button
                 type="button"
-                className={`cf-graph__filter-btn ${seriesFilter === "codeforces" ? "active" : ""}`}
+                className={`cf-graph__filter-btn ${activeFilter === "codeforces" ? "active" : ""}`}
                 onClick={() => setSeriesFilter("codeforces")}
               >
                 <CodeforcesIcon width={12} height={12} /> Codeforces
               </button>
               <button
                 type="button"
-                className={`cf-graph__filter-btn ${seriesFilter === "leetcode" ? "active" : ""}`}
+                className={`cf-graph__filter-btn ${activeFilter === "leetcode" ? "active" : ""}`}
                 onClick={() => setSeriesFilter("leetcode")}
               >
                 <LeetCodeIcon width={12} height={12} /> LeetCode
